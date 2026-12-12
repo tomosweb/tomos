@@ -133,3 +133,4 @@ post/passkey/register/index.php
 post/passkey/password-reset/index.php
 post/passkey/recovery/index.php
 trash/.gitkeep
+core/MembersAccessPolicy.php

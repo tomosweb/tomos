@@ -113,3 +113,4 @@ post/passkey/manage/index.php
 post/passkey/register/index.php
 post/passkey/password-reset/index.php
 post/passkey/recovery/index.php
+core/MembersAccessPolicy.php
