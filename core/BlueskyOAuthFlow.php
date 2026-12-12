@@ -26,35 +26,51 @@ final class BlueskyOAuthFlow
     private BlueskyOAuthStateStore $stateStore;
     private BlueskyAccountStore $accountStore;
     private BlueskyOAuthKeyStore $clientKeyStore;
+    private string $scope;
+    private string $clientIdPath;
+    private string $redirectUriPath;
+    private bool $identityOnly;
 
     public function __construct(
         array $config,
         string $rootDir,
         ?BlueskyOAuthHttpClient $http = null,
         ?BlueskyIdentityResolver $identityResolver = null,
-        ?BlueskyOAuthDiscovery $discovery = null
+        ?BlueskyOAuthDiscovery $discovery = null,
+        ?string $scope = null,
+        string $clientIdPath = '/oauth-client-metadata.json.php',
+        string $redirectUriPath = '/post/social/bluesky/callback/',
+        bool $identityOnly = false,
+        string $stateNamespace = 'social'
     ) {
         $this->config = $config;
         $this->rootDir = $rootDir;
         $this->http = $http ?? new BlueskyOAuthHttpClient();
         $this->identityResolver = $identityResolver ?? new BlueskyIdentityResolver($this->http);
         $this->discovery = $discovery ?? new BlueskyOAuthDiscovery($this->http);
-        $this->stateStore = new BlueskyOAuthStateStore($rootDir);
+        $this->stateStore = new BlueskyOAuthStateStore($rootDir, $stateNamespace);
         $this->accountStore = new BlueskyAccountStore($rootDir);
         $this->clientKeyStore = new BlueskyOAuthKeyStore($rootDir);
+        $this->scope = $scope ?? BlueskyOAuthMetadata::SCOPE;
+        $this->clientIdPath = '/' . ltrim($clientIdPath, '/');
+        $this->redirectUriPath = '/' . ltrim($redirectUriPath, '/');
+        $this->identityOnly = $identityOnly;
+        if ($identityOnly && trim($this->scope) !== 'atproto') {
+            throw new \InvalidArgumentException('Identity-only OAuth must request only the atproto scope.');
+        }
     }
 
     public function start(string $identifier): BlueskyOAuthStartResult
     {
         $identity = $this->identityResolver->resolve($identifier);
-        $server = $this->discovery->discover($identity->pdsUrl);
+        $server = $this->discovery->discover($identity->pdsUrl, !$this->identityOnly);
         $clientKey = $this->clientKeyStore->loadOrCreate();
         if ($clientKey === null) {
             throw new \RuntimeException('Bluesky OAuth client key could not be loaded.');
         }
 
-        $clientId = BlueskyOAuthMetadata::siteBaseUrl($this->config) . '/oauth-client-metadata.json.php';
-        $redirectUri = BlueskyOAuthMetadata::siteBaseUrl($this->config) . '/post/social/bluesky/callback/';
+        $clientId = BlueskyOAuthMetadata::siteBaseUrl($this->config) . $this->clientIdPath;
+        $redirectUri = BlueskyOAuthMetadata::siteBaseUrl($this->config) . $this->redirectUriPath;
         $state = bin2hex(random_bytes(32));
         $codeVerifier = Es256Jwt::base64Url(random_bytes(48));
         $codeChallenge = Es256Jwt::base64Url(hash('sha256', $codeVerifier, true));
@@ -65,7 +81,7 @@ final class BlueskyOAuthFlow
             'client_id' => $clientId,
             'response_type' => 'code',
             'redirect_uri' => $redirectUri,
-            'scope' => BlueskyOAuthMetadata::SCOPE,
+            'scope' => $this->scope,
             'state' => $state,
             'code_challenge' => $codeChallenge,
             'code_challenge_method' => 'S256',
@@ -105,7 +121,7 @@ final class BlueskyOAuthFlow
             'par_endpoint' => $server->parEndpoint,
             'redirect_uri' => $redirectUri,
             'client_id' => $clientId,
-            'scope' => BlueskyOAuthMetadata::SCOPE,
+            'scope' => $this->scope,
             'code_verifier' => $codeVerifier,
             'dpop_key' => $dpopKey,
             'auth_dpop_nonce' => $dpopNonce,
@@ -180,7 +196,7 @@ final class BlueskyOAuthFlow
             $scope = trim((string) ($token['scope'] ?? ''));
             $expectedDid = (string) ($record['expected_did'] ?? '');
 
-            if ($accessToken === '' || $refreshToken === '' || $tokenType !== 'dpop') {
+            if ($accessToken === '' || $tokenType !== 'dpop' || (!$this->identityOnly && $refreshToken === '')) {
                 throw new \RuntimeException('Bluesky token response was incomplete.');
             }
             if ($subject === '' || !hash_equals($expectedDid, $subject)) {
@@ -190,7 +206,11 @@ final class BlueskyOAuthFlow
             if (!in_array('atproto', $granted, true)) {
                 throw new \RuntimeException('Bluesky token response did not grant the required atproto scope.');
             }
-            if (!in_array('repo:app.bsky.feed.post?action=create', $granted, true)) {
+            if ($this->identityOnly) {
+                if (count($granted) !== 1 || $granted[0] !== 'atproto') {
+                    throw new \RuntimeException('Members identity OAuth received permissions beyond atproto authentication.');
+                }
+            } elseif (!in_array('repo:app.bsky.feed.post?action=create', $granted, true)) {
                 throw new \RuntimeException('Bluesky did not grant permission to create posts.');
             }
             if ($authNonce === '') {
@@ -212,6 +232,13 @@ final class BlueskyOAuthFlow
                 'resource_dpop_nonce' => '',
                 'connected_at' => gmdate('c'),
             ];
+            if ($this->identityOnly) {
+                return [
+                    'did' => $subject,
+                    'handle' => (string) ($record['handle'] ?? ''),
+                    'authenticated_at' => time(),
+                ];
+            }
             if (!$this->accountStore->save($account)) {
                 throw new \RuntimeException('Bluesky account session could not be saved.');
             }

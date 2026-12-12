@@ -114,3 +114,7 @@ post/passkey/register/index.php
 post/passkey/password-reset/index.php
 post/passkey/recovery/index.php
 core/MembersAccessPolicy.php
+core/MembersSession.php
+members/oauth-client-metadata.json.php
+members/login/index.php
+members/auth/callback/index.php
