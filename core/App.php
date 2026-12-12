@@ -57,6 +57,8 @@ final class App
         $route = $router->resolve($requestUri);
         $performance->lap('route_resolve');
         $pages = $metadataIndex !== null ? $this->loadPages($metadataIndex, $performance) : [];
+        $membersGate = new MembersAccessGate($this->config);
+        $pages = $membersGate->filterVisiblePages($pages);
         $performance->lap('pages_ready');
         $navigation = new NavigationBuilder($publicBasePath, $this->themeSettings()->settings()['navigation'] ?? []);
 
@@ -171,6 +173,12 @@ final class App
         } else {
             $performance->set('markdown_render', 'skipped');
             $performance->set('wiki_link_parse', 'skipped');
+        }
+
+        if (!$membersGate->canView($page)) {
+            http_response_code(404);
+            echo $this->renderNotFoundPage($renderer, $markdownParser, $navigation, $pages, $route->urlPath);
+            return;
         }
 
         echo $this->renderPage($renderer, $navigation, $pages, [
