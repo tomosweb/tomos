@@ -6,6 +6,8 @@ namespace Tomos;
 
 foreach ([
     'Security' => 'Security.php',
+    'MembersAccessPolicy' => 'MembersAccessPolicy.php',
+    'MembersArticleVisibility' => 'MembersArticleVisibility.php',
     'FrontMatterParser' => 'FrontMatterParser.php',
     'SeoMetadata' => 'SeoMetadata.php',
     'Route' => 'Router.php',
@@ -126,6 +128,7 @@ final class PostUpload
     private string $cacheDir;
     private string $rootDir;
     private array $site;
+    private array $members;
     private SiteBrandingAssets $siteBrandingAssets;
     private bool $htmlCacheEnabled;
     private bool $includeDrafts;
@@ -143,6 +146,7 @@ final class PostUpload
         $this->contentDir = (string) (($config['paths']['content_dir'] ?? '') ?: ($rootDir . DIRECTORY_SEPARATOR . 'content'));
         $this->cacheDir = (string) (($config['paths']['cache_dir'] ?? '') ?: ($rootDir . DIRECTORY_SEPARATOR . 'cache'));
         $this->site = is_array($config['site'] ?? null) ? $config['site'] : [];
+        $this->members = is_array($config['members'] ?? null) ? $config['members'] : [];
         $this->siteBrandingAssets = new SiteBrandingAssets($this->rootDir);
         $this->htmlCacheEnabled = (bool) ($config['features']['html_cache'] ?? false);
         $this->includeDrafts = (bool) ($config['metadata']['include_drafts'] ?? false);
@@ -425,6 +429,30 @@ final class PostUpload
         }
 
         $contentPath = ($folder === '' ? '' : $folder . '/') . $safeFileName;
+        $currentMarkdown = '';
+        $existingArticle = false;
+        if ($isEditable && !empty($editable['source_exists'])) {
+            $currentMarkdown = (string) ($editable['current_markdown'] ?? '');
+            $existingArticle = true;
+        } elseif (is_file($targetPath) && !is_link($targetPath)) {
+            $loadedCurrent = @file_get_contents($targetPath);
+            if (!is_string($loadedCurrent)) {
+                return new PostUploadResult(false, ['既存記事の公開範囲を安全に確認できません。']);
+            }
+            $currentMarkdown = $loadedCurrent;
+            $existingArticle = true;
+        }
+        $visibilityResult = MembersArticleVisibility::prepare(
+            $content,
+            $currentMarkdown,
+            $existingArticle,
+            $this->members
+        );
+        if (empty($visibilityResult['ok'])) {
+            return new PostUploadResult(false, [(string) ($visibilityResult['error'] ?? '記事の公開範囲を確認できませんでした。')]);
+        }
+        $content = (string) $visibilityResult['content'];
+
         if ($isEditable) {
             return $this->resultFromConflictDecision($this->conflictManager->prepareEditableConfirmation(
                 $editable,
