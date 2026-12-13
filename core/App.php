@@ -26,6 +26,11 @@ final class App
     {
         $this->applyRuntimeSettings();
         $this->sendSecurityHeaders();
+        $assetRequest = $_GET['__tomos_member_asset'] ?? null;
+        if (is_string($assetRequest) && $assetRequest !== '') {
+            (new MembersAssetAccess($this->config))->serve($assetRequest);
+            return;
+        }
         $performance = new PerformanceLogger($this->config);
 
         try {

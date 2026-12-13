@@ -141,3 +141,4 @@ members/login/index.php
 members/auth/callback/index.php
 core/MembersRelationshipResolver.php
 core/MembersAccessGate.php
+core/MembersAssetAccess.php
