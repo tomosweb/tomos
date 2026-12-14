@@ -192,15 +192,19 @@ final class PostUpload
         );
     }
 
-    public function handle(array $file, string $folderInput, string $fileNameInput, ?string $sessionId = null, array $imageFiles = [], array $omittedImages = [], bool $trustedStagedImages = false, string $submissionId = ''): PostUploadResult
+    public function handle(array $file, string $folderInput, string $fileNameInput, ?string $sessionId = null, array $imageFiles = [], array $omittedImages = [], bool $trustedStagedImages = false, string $submissionId = '', ?string $requestedVisibility = null): PostUploadResult
     {
         $input = PostUploadInput::read($file);
         if (!$input->canContinue) {
             return new PostUploadResult(false, $input->errors);
         }
 
+        $content = $this->applyRequestedVisibility($input->content, $requestedVisibility);
+        if (!is_string($content)) {
+            return new PostUploadResult(false, ['記事の公開範囲を確認できませんでした。']);
+        }
         return $this->handlePreparedContent(
-            $input->content,
+            $content,
             $input->originalFileName,
             $folderInput,
             $fileNameInput,
@@ -259,6 +263,10 @@ final class PostUpload
         if (!is_string($content)) {
             return new PostUploadResult(false, ['記事の公開範囲を確認できませんでした。']);
         }
+        $content = $this->applyRequestedVisibility($content, $requestedVisibility);
+        if (!is_string($content)) {
+            return new PostUploadResult(false, ['記事の公開範囲を確認できませんでした。']);
+        }
         return $this->handlePreparedContent(
             $content,
             $originalFileName,
@@ -282,7 +290,8 @@ final class PostUpload
         array $imageFiles = [],
         array $omittedImages = [],
         bool $trustedStagedImages = false,
-        string $submissionId = ''
+        string $submissionId = '',
+        ?string $requestedVisibility = null
     ): PostUploadResult {
         if ($content === '') {
             return new PostUploadResult(false, ['空のファイルは投稿できません。']);
