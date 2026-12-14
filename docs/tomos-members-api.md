@@ -18,7 +18,7 @@
 | `followers` | `followers`, `mutual` |
 | `mutual` | `mutual` |
 
-Tomos CoreのPost保存境界でこの上限を検証する。現在はFront Matterの `visibility` を共通値として扱い、Post経由の新規・更新で保存する。各クライアントは同じ値を投稿データへ渡す。Post UIの選択欄と構造化APIの許可値応答は後続実装に含める。
+Tomos CoreのPost保存境界でこの上限を検証する。Front Matterの `visibility` を共通値として扱い、Post UIの選択欄と各クライアントの設定から同じ値を保存する。Publisher Inbox APIは既存のMarkdown転送形式を維持し、CoreがFront Matterを検証する。
 
 ## 作成・更新時の意味
 
@@ -36,7 +36,7 @@ OAuthの利用者認証ではAT Protocol OAuthの必須フローを守り、ア�
 
 ## 現在の投稿形式
 
-現行の投稿APIはMarkdown本文を受け取り、Front Matterの `visibility` を読む。例：
+現行の投稿APIはMarkdown本文を受け取り、Front Matterの `visibility` を読む。公開範囲を省略した場合は新規記事ならサイト既定値、更新記事なら現在値を維持する。既存サイトで設定がない場合のサイト既定値は `public`。例：
 
 ```yaml
 ---
@@ -45,4 +45,4 @@ visibility: followers
 ---
 ```
 
-Coreは新規記事で未指定ならサイト設定の既定値を保存する。既存記事の更新で未指定なら現在値を維持する。未知の値やサイト上限を超える値は保存を拒否する。現在の投稿応答には正規化済みの `visibility` と許可値一覧がまだないため、各クライアントは有効な3値のみを送信する。構造化APIの応答拡張は後続作業に含める。
+Coreは新規記事で未指定ならサイト設定の既定値を保存する。既存記事の更新で未指定なら現在値を維持する。未知の値やサイト上限を超える値は保存を拒否する。Publisher Inbox APIは許可値一覧を返さないため、各クライアントがすべての値を表示する場合も、実際に保存できる値はCoreが強制するサイト上限までに限られる。
