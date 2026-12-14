@@ -35,13 +35,13 @@ $config = [
     'paths' => ['content_dir' => $contentDir, 'cache_dir' => $cacheDir],
     'members' => ['site_visibility' => 'public', 'owner_did' => 'did:plc:owner'],
 ];
-$preview = Tomos\\MembersSiteVisibilityManager::preview($config, 'followers');
+$preview = \Tomos\\Tomos\MembersSiteVisibilityManager::preview($config, 'followers');
 membersSiteVisibilityCheck(!empty($preview['ok']) && (int) $preview['count'] === 1, 'preview must count only articles broader than the target');
 
-$wrongCount = MembersSiteVisibilityManager::narrow($config, 'followers', 2);
+$wrongCount = \Tomos\MembersSiteVisibilityManager::narrow($config, 'followers', 2);
 membersSiteVisibilityCheck(empty($wrongCount['ok']), 'a changed impact count must cancel narrowing');
 
-$result = MembersSiteVisibilityManager::narrow($config, 'followers', 1);
+$result = \Tomos\MembersSiteVisibilityManager::narrow($config, 'followers', 1);
 membersSiteVisibilityCheck(!empty($result['ok']) && (int) $result['count'] === 1, 'confirmed narrowing must update only the broader article');
 $publicAfter = file_get_contents($contentDir . DIRECTORY_SEPARATOR . 'public.md');
 $followersAfter = file_get_contents($contentDir . DIRECTORY_SEPARATOR . 'followers.md');
