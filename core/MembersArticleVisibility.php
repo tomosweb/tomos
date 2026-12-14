@@ -73,6 +73,19 @@ final class MembersArticleVisibility
         return ['ok' => true, 'error' => '', 'content' => $content, 'visibility' => $visibility];
     }
 
+    public static function set(string $markdown, string $visibility): ?string
+    {
+        $normalized = MembersAccessPolicy::normalize($visibility);
+        if ($normalized === null) {
+            return null;
+        }
+        $parsed = (new FrontMatterParser())->parse($markdown);
+        if (!$parsed['has_frontmatter'] && preg_match('/\A---(?:\r\n|\n|\r|\z)/', $markdown) === 1) {
+            return null;
+        }
+        return self::writeVisibility($markdown, $parsed['has_frontmatter'], $normalized);
+    }
+
     private static function writeVisibility(string $markdown, bool $hasFrontMatter, string $visibility): ?string
     {
         if (!$hasFrontMatter) {
