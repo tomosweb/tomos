@@ -138,3 +138,4 @@ members/auth/callback/index.php
 core/MembersRelationshipResolver.php
 core/MembersAccessGate.php
 core/MembersAssetAccess.php
+core/MembersSiteVisibilityManager.php
