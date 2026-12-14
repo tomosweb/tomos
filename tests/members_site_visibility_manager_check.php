@@ -13,8 +13,6 @@ spl_autoload_register(static function (string $class): void {
     }
 });
 
-use Tomos\MembersSiteVisibilityManager;
-
 function membersSiteVisibilityCheck(bool $condition, string $message): void
 {
     if (!$condition) {
@@ -37,7 +35,7 @@ $config = [
     'paths' => ['content_dir' => $contentDir, 'cache_dir' => $cacheDir],
     'members' => ['site_visibility' => 'public', 'owner_did' => 'did:plc:owner'],
 ];
-$preview = MembersSiteVisibilityManager::preview($config, 'followers');
+$preview = Tomos\\MembersSiteVisibilityManager::preview($config, 'followers');
 membersSiteVisibilityCheck(!empty($preview['ok']) && (int) $preview['count'] === 1, 'preview must count only articles broader than the target');
 
 $wrongCount = MembersSiteVisibilityManager::narrow($config, 'followers', 2);
