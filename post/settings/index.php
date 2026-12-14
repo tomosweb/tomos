@@ -170,6 +170,7 @@ renderSettingsPage(
 
 function formValues(array $config): array
 {
+    $members = is_array($config['members'] ?? null) ? $config['members'] : [];
     return [
         'site_name' => (string) ($config['site']['name'] ?? ''),
         'site_description' => (string) ($config['site']['description'] ?? ''),
