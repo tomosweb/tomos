@@ -642,9 +642,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $omittedImages = is_array($_POST['omit_images'] ?? null) ? $_POST['omit_images'] : [];
                     $handoffMarkdown = (string) ($_POST['tomos_handoff_markdown'] ?? '');
                     $handoffFilename = (string) ($_POST['tomos_handoff_filename'] ?? 'article.md');
+                    $requestedVisibility = is_string($_POST['members_article_visibility'] ?? null)
+                        ? trim((string) $_POST['members_article_visibility'])
+                        : '';
+                    $requestedVisibility = $requestedVisibility !== '' ? $requestedVisibility : null;
                     $uploadResult = $handoffMarkdown !== ''
-                        ? $upload->handleContent($handoffMarkdown, $handoffFilename, (string) ($_POST['folder'] ?? ''), '', session_id(), [], $omittedImages, false, $submissionId)
-                        : $upload->handle($_FILES['markdown_file'] ?? [], (string) ($_POST['folder'] ?? ''), '', session_id(), [], $omittedImages, false, $submissionId);
+                        ? $upload->handleContent($handoffMarkdown, $handoffFilename, (string) ($_POST['folder'] ?? ''), '', session_id(), [], $omittedImages, false, $submissionId, $requestedVisibility)
+                        : $upload->handle($_FILES['markdown_file'] ?? [], (string) ($_POST['folder'] ?? ''), '', session_id(), [], $omittedImages, false, $submissionId, $requestedVisibility);
                     if ($uploadResult->ok) {
                         $messages[] = uploadSuccessMessage($uploadResult);
                         $warnings = array_merge($warnings, $uploadResult->warnings);
