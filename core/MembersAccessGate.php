@@ -50,7 +50,9 @@ final class MembersAccessGate
             }
         }
 
-        if (!MembersAccessPolicy::isAllowedBySite($this->siteVisibility, $visibility)) {
+        if (!MembersAccessPolicy::isAllowedBySite($this->siteVisibility, $visibility)
+            || !$this->allowedDuringNarrowing($visibility)
+        ) {
             return false;
         }
         if ($visibility === MembersAccessPolicy::PUBLIC) {
@@ -72,6 +74,22 @@ final class MembersAccessGate
             $relationship['viewer_follows_owner'],
             $relationship['owner_follows_viewer']
         );
+    }
+
+    private function allowedDuringNarrowing(string $visibility): bool
+    {
+        $cacheDir = (string) ($this->config['paths']['cache_dir'] ?? dirname(__DIR__) . '/cache');
+        $path = rtrim($cacheDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR
+            . 'index' . DIRECTORY_SEPARATOR . 'members-narrowing.json';
+        if (is_link($path) || !is_file($path)) {
+            return !is_link($path);
+        }
+        $raw = @file_get_contents($path);
+        $record = is_string($raw) ? json_decode($raw, true) : null;
+        $target = is_array($record) && is_string($record['target'] ?? null)
+            ? MembersAccessPolicy::normalize($record['target'])
+            : MembersAccessPolicy::MUTUAL;
+        return $target !== null && MembersAccessPolicy::isAllowedBySite($target, $visibility);
     }
 
     private function currentIdentity(): ?array
