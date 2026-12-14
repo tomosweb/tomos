@@ -29,7 +29,7 @@ final class MembersSiteVisibilityManager
         return ['ok' => true, 'count' => $count, 'error' => ''];
     }
 
-    public static function narrow(array $config, string $target): array
+    public static function narrow(array $config, string $target, ?int $expectedCount = null): array
     {
         $target = MembersAccessPolicy::normalize($target) ?? '';
         if ($target === '') {
@@ -79,6 +79,9 @@ final class MembersSiteVisibilityManager
             ];
         }
 
+        if ($expectedCount !== null && count($plans) !== $expectedCount) {
+            return ['ok' => false, 'count' => count($plans), 'error' => '対象記事数が確認時から変わりました。もう一度件数を確認してください。'];
+        }
         if ($plans === []) {
             return ['ok' => true, 'count' => 0, 'error' => ''];
         }
