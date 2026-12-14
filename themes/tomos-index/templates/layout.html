@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="{{ page.language }}">
+<html lang="{{ page.language }}" dir="{{ page.direction }}">
 <head>
   {{{ site.analytics_html }}}
   <meta charset="utf-8">
@@ -12,24 +12,24 @@
   <div class="index-shell">
     <header class="site-header">
       <a class="site-title" href="{{ site.home_url }}">{{ site.name }}</a>
-      <nav class="site-links index-header-nav" aria-label="主要ページ">{{# nav.primary_items }}<a href="{{ url }}">{{ label }}</a>{{/ nav.primary_items }}</nav>
+      <nav class="site-links index-header-nav" aria-label="{{ theme.text.primary_pages }}">{{# nav.primary_items }}<a href="{{ url }}">{{ label }}</a>{{/ nav.primary_items }}</nav>
       <details class="mobile-menu">
-        <summary aria-label="メニューを開く">メニュー</summary>
-        <nav class="index-header-nav" aria-label="モバイルメニュー">{{# nav.primary_items }}<a href="{{ url }}">{{ label }}</a>{{/ nav.primary_items }}</nav>
+        <summary aria-label="{{ theme.text.open_menu }}">{{ theme.text.menu }}</summary>
+        <nav class="index-header-nav" aria-label="{{ theme.text.mobile_menu }}">{{# nav.primary_items }}<a href="{{ url }}">{{ label }}</a>{{/ nav.primary_items }}</nav>
       </details>
     </header>
 
     <main class="site-main">{{{ page.body }}}</main>
 
-    <aside class="index-profile index-profile--bottom" aria-label="プロフィール">
+    <aside class="index-profile index-profile--bottom" aria-label="{{ theme.text.profile }}">
       <p class="index-profile-name">{{ site.name }}</p>
       {{# site.description }}<p class="index-profile-description">{{ site.description }}</p>{{/ site.description }}
-      <nav class="index-profile-links" aria-label="プロフィールリンク"><a href="{{ nav.about_url }}">プロフィール</a>{{# site.feed_url }}<a href="{{ site.feed_url }}">RSS</a>{{/ site.feed_url }}</nav>
+      <nav class="index-profile-links" aria-label="{{ theme.text.profile_links }}"><a href="{{ nav.about_url }}">{{ theme.text.profile }}</a>{{# site.feed_url }}<a href="{{ site.feed_url }}">RSS</a>{{/ site.feed_url }}</nav>
     </aside>
 
     <footer class="site-footer">
       <a href="{{ site.home_url }}">{{ site.name }}</a>
-      <a href="https://tomoswords.org/docs/">Tomosの使い方</a>
+      <a href="https://tomoswords.org/docs/">{{ theme.text.product_docs }}</a>
     </footer>
   </div>
 </body>

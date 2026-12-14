@@ -44,4 +44,10 @@ final class LanguageTag
     {
         return self::normalizeOrNull($value) ?? (self::normalizeOrNull($fallback) ?? 'ja');
     }
+
+    public static function direction($value): string
+    {
+        $primary = strtolower(explode('-', self::fallback($value))[0]);
+        return in_array($primary, ['ar', 'fa', 'he', 'ku', 'ps', 'sd', 'ug', 'ur', 'yi'], true) ? 'rtl' : 'ltr';
+    }
 }

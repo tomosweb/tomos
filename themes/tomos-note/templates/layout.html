@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="{{ page.language }}">
+<html lang="{{ page.language }}" dir="{{ page.direction }}">
 <head>
   {{{ site.analytics_html }}}
   <meta charset="utf-8">
@@ -18,13 +18,13 @@
         <p class="site-description">{{ site.description }}</p>
       </div>
 
-      <nav class="site-links site-links-desktop" aria-label="主要ページ">
+      <nav class="site-links site-links-desktop" aria-label="{{ theme.text.primary_pages }}">
         {{# nav.primary_items }}<a href="{{ url }}">{{ label }}</a>{{/ nav.primary_items }}
       </nav>
 
       <details class="site-menu">
-        <summary aria-label="メニューを開く"><span aria-hidden="true"></span></summary>
-        <nav class="site-links site-links-mobile" aria-label="主要ページ">
+        <summary aria-label="{{ theme.text.open_menu }}"><span aria-hidden="true"></span></summary>
+        <nav class="site-links site-links-mobile" aria-label="{{ theme.text.primary_pages }}">
           {{# nav.primary_items }}<a href="{{ url }}">{{ label }}</a>{{/ nav.primary_items }}
         </nav>
       </details>

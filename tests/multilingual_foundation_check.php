@@ -20,6 +20,7 @@ use Tomos\FrontMatterParser;
 use Tomos\LanguageTag;
 use Tomos\MetadataIndex;
 use Tomos\PageRepository;
+use Tomos\PublicText;
 use Tomos\Router;
 
 function failMultilingual(string $message): void
@@ -129,7 +130,7 @@ try {
         'display_name' => 'Multilingual test theme',
         'version' => '1.0.0',
     ], JSON_UNESCAPED_SLASHES));
-    writeMultilingual($themeDir . '/templates/layout.html', '<html lang="{{ page.language }}"><body>{{{ page.content }}}</body></html>');
+    writeMultilingual($themeDir . '/templates/layout.html', '<html lang="{{ page.language }}" dir="{{ page.direction }}"><body><nav>{{ theme.text.search }}</nav>{{{ page.content }}}</body></html>');
     writeMultilingual($themeDir . '/templates/page.html', '<article>{{ page.title }}: {{{ page.content }}}</article>');
     writeMultilingual($themeDir . '/templates/list.html', '<main>{{ page.title }}</main>');
     writeMultilingual($themeDir . '/assets/style.css', 'body{}');
@@ -195,17 +196,24 @@ try {
     ];
     $app = new App($config);
     $english = runMultilingual($app, '/en/about');
-    if (strpos($english, '<html lang="en">') === false) {
-        failMultilingual('English page did not render the minimal language contract.');
+    if (strpos($english, '<html lang="en" dir="ltr">') === false || strpos($english, '<nav>Search</nav>') === false) {
+        failMultilingual('English page did not render language direction and theme labels.');
     }
     $japanese = runMultilingual($app, '/about');
-    if (strpos($japanese, '<html lang="ja">') === false) {
+    if (strpos($japanese, '<html lang="ja" dir="ltr">') === false || strpos($japanese, '<nav>検索</nav>') === false) {
         failMultilingual('Japanese page did not render the minimal language contract.');
     }
     $fallback = runMultilingual($app, '/default');
     if (strpos($fallback, '<html lang="ja">') === false) {
         failMultilingual('page without language did not use site language in HTML.');
     }
+    if (PublicText::date('2026-08-19', 'ja') !== '2026-08-19' || PublicText::date('2026-08-19', 'en') !== 'Aug 19, 2026') {
+        failMultilingual('localized dates changed the stable Japanese date or failed to format English dates.');
+    }
+    if (LanguageTag::direction('ar') !== 'rtl' || LanguageTag::direction('en') !== 'ltr') {
+        failMultilingual('language direction was not resolved correctly.');
+    }
+
     $sitemap = runMultilingual($app, '/sitemap.xml');
     if (strpos($sitemap, 'https://example.test/about') === false || strpos($sitemap, 'https://example.test/en/about') === false) {
         failMultilingual('both language variants were not included in sitemap.');

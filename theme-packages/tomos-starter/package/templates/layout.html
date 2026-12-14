@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="{{ page.language }}">
+<html lang="{{ page.language }}" dir="{{ page.direction }}">
 <head>
   <!-- Coreが生成するanalytics/SEO fragmentを表示します。Themeでmetadataを組み立てません。 -->
   {{{ site.analytics_html }}}
@@ -19,10 +19,10 @@
   <div class="site-layout">
     <aside class="site-sidebar">
       <details class="mobile-navigation">
-        <summary>ページ一覧</summary>
+        <summary>{{ theme.text.page_list }}</summary>
         {{{ nav.mobile_tree }}}
       </details>
-      <nav class="desktop-navigation" aria-label="ページ一覧">
+      <nav class="desktop-navigation" aria-label="{{ theme.text.page_list }}">
         {{{ nav.tree }}}
       </nav>
     </aside>

@@ -6,485 +6,308 @@ namespace Tomos;
 
 final class MarkdownParser
 {
-    private bool $allowRawHtml;
-    private string $publicBasePath;
-    private ExternalUrlResolver $externalUrlResolver;
+    private bool $allow…22419 tokens truncated…)
+        );
+        $page['absolute_url'] = $seo['canonical_url'];
+        $page['seo_head_html'] = SeoMetadata::headHtml(
+            $seo,
+            !empty($this->config['features']['rss']) ? Security::publicUrl('/feed.xml', $publicBasePath) : ''
+        );
+        $page['seo'] = $seo;
+        $nav = [
+            'home_url' => Security::publicUrl('/', $publicBasePath),
+            'about_url' => Security::publicUrl('/about', $publicBasePath),
+            'all_url' => Security::publicUrl('/all/', $publicBasePath),
+            'tree' => $page['nav']['tree'] ?? '',
+            'mobile_tree' => $page['nav']['mobile_tree'] ?? '',
+            'sections' => $page['nav']['sections'] ?? '',
+            'primary_links' => $page['nav']['primary_links'] ?? '',
+            'primary_items' => is_array($page['nav']['primary_items'] ?? null) ? $page['nav']['primary_items'] : [],
+            'breadcrumbs' => $page['nav']['breadcrumbs'] ?? '',
+        ];
+        $listPages = (string) ($page['list']['pages'] ?? '');
+        if ($listPages === '' && ($page['page_type'] ?? '') === 'virtual_folder_index') {
+            $listPages = (string) ($page['folder_pages_html'] ?? '');
+        }
+        $list = [
+            'pages' => $listPages,
+            'latest_pages' => $page['list']['latest_pages'] ?? '',
+        ];
+        $faviconAsset = $this->faviconAsset();
+        $brandingFavicon = $this->siteBrandingAssets->asset('favicon');
+        $brandingFaviconUrl = $this->siteBrandingAssets->publicUrl('favicon', $publicBasePath);
+        $appleTouchIconAsset = $this->themeAsset('apple-touch-icon.png');
+        $themeVersion = $this->themeVersion();
+        $theme = array_merge([
+            'asset_url' => Security::publicUrl('/themes/' . rawurlencode($this->effectiveThemeName) . '/assets', $publicBasePath),
+            'asset_version' => $themeVersion,
+            'version' => $themeVersion,
+            'favicon_url' => $brandingFaviconUrl !== '' ? $brandingFaviconUrl : $this->faviconUrl($faviconAsset, $publicBasePath),
+            'favicon_type' => $brandingFavicon !== null
+                ? (string) $brandingFavicon['mime']
+                : ($faviconAsset['file'] === 'favicon.svg' ? 'image/svg+xml' : 'image/png'),
+            'apple_touch_icon_url' => Security::publicUrl(
+                '/themes/' . rawurlencode($appleTouchIconAsset['theme']) . '/assets/' . rawurlencode($appleTouchIconAsset['file']),
+                $publicBasePath
+            ),
+        ], $this->themeSettings->templateContext($publicBasePath));
+        $theme['text'] = PublicText::catalog($page['language']);
+        $home = [
+            'has_news' => false,
+            'news_items' => [],
+            'news_url' => Security::publicUrl('/news/', $publicBasePath),
+        ];
+        if ((string) ($page['internal_url'] ?? '') === '/') {
+            $home = HomeNewsProvider::fromConfig($this->config, $this->themeSettings, $publicBasePath)->context();
+        }
 
-    public function __construct(bool $allowRawHtml = false, string $publicBasePath = '', string $cacheDir = '', ?ExternalUrlResolver $externalUrlResolver = null)
-    {
-        $this->allowRawHtml = $allowRawHtml;
-        $this->publicBasePath = $publicBasePath;
-        $this->externalUrlResolver = $externalUrlResolver ?? new ExternalUrlResolver($cacheDir);
-    }
-
-    public function toHtml(string $markdown): string
-    {
-        return $this->toHtmlWithToc($markdown)['html'];
-    }
-
-    /**
-     * @return array{html: string, toc: string}
-     */
-    public function toHtmlWithToc(string $markdown): array
-    {
-        $markdown = str_replace(["\r\n", "\r"], "\n", $markdown);
-        $headings = [];
-        $usedHeadingIds = [];
-        $html = implode("\n", $this->renderBlocks(explode("\n", $markdown), $headings, $usedHeadingIds));
+        $tag = [
+            'list' => (string) ($page['tag']['list'] ?? ''),
+            'items' => is_array($page['tag']['items'] ?? null) ? $page['tag']['items'] : [],
+        ];
 
         return [
-            'html' => $html,
-            'toc' => $this->renderToc($headings),
+            'site' => $site,
+            'page' => $page,
+            'nav' => $nav,
+            'list' => $list,
+            'tag' => $tag,
+            'theme' => $theme,
+            'home' => $home,
         ];
     }
 
-    private function renderBlocks(array $lines, array &$headings, array &$usedHeadingIds): array
+    private function resolveThemeName(string $themeName): string
     {
-        $html = [];
-        $paragraph = [];
-        $lineCount = count($lines);
-        $index = 0;
-
-        while ($index < $lineCount) {
-            $line = $lines[$index];
-            $trimmed = trim($line);
-
-            if ($trimmed === '') {
-                $this->flushParagraph($html, $paragraph);
-                $index++;
-                continue;
-            }
-
-            if (preg_match('/^\s*```([A-Za-z0-9_-]+)?\s*$/', $line, $openingFence) === 1) {
-                $this->flushParagraph($html, $paragraph);
-                $language = $openingFence[1] ?? '';
-                $index++;
-                $codeLines = [];
-                while ($index < $lineCount && preg_match('/^\s*```\s*$/', $lines[$index]) !== 1) {
-                    $codeLines[] = $lines[$index];
-                    $index++;
-                }
-                if ($index < $lineCount) {
-                    $index++;
-                }
-                $class = $language !== '' ? ' class="language-' . $this->escape($language) . '"' : '';
-                $html[] = '<pre><code' . $class . '>' . $this->escape(implode("\n", $codeLines)) . '</code></pre>';
-                continue;
-            }
-
-            if ($index + 1 < $lineCount && $this->isTableHeader($line, $lines[$index + 1])) {
-                $this->flushParagraph($html, $paragraph);
-                $tableLines = [$line, $lines[$index + 1]];
-                $index += 2;
-                while ($index < $lineCount && $this->isTableBodyLine($lines[$index])) {
-                    $tableLines[] = $lines[$index];
-                    $index++;
-                }
-                $html[] = $this->tableHtml($tableLines);
-                continue;
-            }
-
-            if (preg_match('/^(#{1,6})\s+(.+)$/', $trimmed, $matches) === 1) {
-                $this->flushParagraph($html, $paragraph);
-                $level = strlen($matches[1]);
-                $headingHtml = $this->inline($matches[2]);
-                if ($level >= 2 && $level <= 4) {
-                    $headingLabel = $this->headingLabel($headingHtml, $matches[2]);
-                    $headingId = $this->uniqueHeadingId($headingLabel, $usedHeadingIds);
-                    $headings[] = [
-                        'level' => $level,
-                        'id' => $headingId,
-                        'label' => $headingLabel,
-                    ];
-                    $html[] = '<h' . $level . ' id="' . $this->escape($headingId) . '">' . $headingHtml . '</h' . $level . '>';
-                } else {
-                    $html[] = '<h' . $level . '>' . $headingHtml . '</h' . $level . '>';
-                }
-                $index++;
-                continue;
-            }
-
-            if (preg_match('/^(-{3,}|\*{3,}|_{3,})$/', $trimmed) === 1) {
-                $this->flushParagraph($html, $paragraph);
-                $html[] = '<hr>';
-                $index++;
-                continue;
-            }
-
-            if (preg_match('/^>\s?(.*)$/', $line) === 1) {
-                $this->flushParagraph($html, $paragraph);
-                $quoteLines = [];
-                while ($index < $lineCount && preg_match('/^>\s?(.*)$/', $lines[$index], $quoteMatch) === 1) {
-                    $quoteLines[] = $quoteMatch[1];
-                    $index++;
-                }
-                $html[] = '<blockquote><p>' . $this->inline(implode(' ', $quoteLines)) . '</p></blockquote>';
-                continue;
-            }
-
-            $list = $this->listMatch($line);
-            if ($list !== null) {
-                $this->flushParagraph($html, $paragraph);
-                $html[] = $this->renderList($lines, $index, $list['indent'], $list['type']);
-                continue;
-            }
-
-            $externalUrlHtml = $this->externalUrlResolver->resolve($trimmed);
-            if ($externalUrlHtml !== null) {
-                $this->flushParagraph($html, $paragraph);
-                $html[] = $externalUrlHtml;
-                $index++;
-                continue;
-            }
-
-            $paragraph[] = $trimmed;
-            $index++;
+        $themesDir = rtrim((string) ($this->config['paths']['theme_dir'] ?? ''), DIRECTORY_SEPARATOR);
+        $validator = new ThemeValidator($themesDir);
+        if (!empty($validator->validate($themeName)['valid'])) {
+            return $themeName;
         }
 
-        $this->flushParagraph($html, $paragraph);
-        return $html;
+        if ($themeName !== 'tomos-minimal' && !empty($validator->validate('tomos-minimal')['valid'])) {
+            return 'tomos-minimal';
+        }
+
+        return $themeName;
     }
 
-    private function headingLabel(string $headingHtml, string $source): string
+    private function faviconAsset(): array
     {
-        $label = strip_tags($headingHtml);
-        $label = html_entity_decode($label, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        $label = preg_replace('/\s+/u', ' ', trim($label)) ?? trim($label);
-        if ($label !== '') {
-            return $label;
+        foreach (['favicon.svg', 'favicon.png'] as $file) {
+            if (is_file($this->themePath . DIRECTORY_SEPARATOR . 'assets' . DIRECTORY_SEPARATOR . $file)) {
+                return [
+                    'theme' => $this->effectiveThemeName,
+                    'file' => $file,
+                    'path' => $this->themePath . DIRECTORY_SEPARATOR . 'assets' . DIRECTORY_SEPARATOR . $file,
+                ];
+            }
         }
 
-        $fallback = preg_replace('/\s+/u', ' ', trim($source)) ?? trim($source);
-        return $fallback !== '' ? $fallback : 'section';
+        $path = $this->rootDir . DIRECTORY_SEPARATOR . 'assets' . DIRECTORY_SEPARATOR . 'tomos-default-favicon.png';
+        return ['theme' => '', 'file' => 'tomos-default-favicon.png', 'path' => $path, 'core' => true];
     }
 
-    private function uniqueHeadingId(string $label, array &$usedHeadingIds): string
+    private function faviconUrl(array $asset, string $publicBasePath): string
     {
-        $slug = preg_replace('/[^\p{L}\p{N}\p{M}_-]+/u', '-', $label) ?? '';
-        $slug = preg_replace('/-+/u', '-', $slug) ?? $slug;
-        $slug = trim($slug, '-_');
-        if ($slug === '') {
-            $slug = 'section';
-        }
-
-        $candidate = $slug;
-        $suffix = 2;
-        while (isset($usedHeadingIds[$candidate])) {
-            $candidate = $slug . '-' . $suffix;
-            $suffix++;
-        }
-        $usedHeadingIds[$candidate] = true;
-
-        return $candidate;
+        $path = !empty($asset['core'])
+            ? '/assets/' . rawurlencode((string) $asset['file'])
+            : '/themes/' . rawurlencode((string) $asset['theme']) . '/assets/' . rawurlencode((string) $asset['file']);
+        $url = Security::publicUrl($path, $publicBasePath);
+        $version = is_file((string) ($asset['path'] ?? ''))
+            ? hash_file('sha256', (string) $asset['path'])
+            : $this->themeVersion();
+        return $url . '?v=' . rawurlencode((string) $version);
     }
 
-    private function renderToc(array $headings): string
+    private function themeVersion(): string
     {
-        if ($headings === []) {
-            return '';
+        $path = $this->themePath . DIRECTORY_SEPARATOR . 'theme.json';
+        $json = is_file($path) ? file_get_contents($path) : false;
+        $theme = is_string($json) ? json_decode($json, true) : null;
+        $version = is_array($theme) ? trim((string) ($theme['version'] ?? '')) : '';
+        return preg_replace('/[^A-Za-z0-9._-]/', '', $version) ?? '';
+    }
+
+    private function themeAsset(string $file): array
+    {
+        $themeAssetPath = $this->themePath . DIRECTORY_SEPARATOR . 'assets' . DIRECTORY_SEPARATOR . $file;
+        if (is_file($themeAssetPath)) {
+            return ['theme' => $this->effectiveThemeName, 'file' => $file, 'path' => $themeAssetPath];
         }
 
-        $root = [];
-        $stack = [];
-        foreach ($headings as $heading) {
-            $node = [
-                'id' => (string) $heading['id'],
-                'label' => (string) $heading['label'],
-                'children' => [],
-            ];
-            $level = (int) $heading['level'];
+        $fallbackPath = $this->themeDirectory('tomos-minimal')
+            . DIRECTORY_SEPARATOR . 'assets' . DIRECTORY_SEPARATOR . $file;
+        if (is_file($fallbackPath)) {
+            return ['theme' => 'tomos-minimal', 'file' => $file, 'path' => $fallbackPath];
+        }
 
-            while ($stack !== [] && $level <= (int) $stack[count($stack) - 1]['level']) {
-                array_pop($stack);
+        return [
+            'theme' => $this->effectiveThemeName,
+            'file' => $file,
+            'path' => $this->themePath . DIRECTORY_SEPARATOR . 'assets' . DIRECTORY_SEPARATOR . $file,
+        ];
+    }
+
+    private function themeDirectory(string $themeName): string
+    {
+        return rtrim((string) ($this->config['paths']['theme_dir'] ?? ''), DIRECTORY_SEPARATOR)
+            . DIRECTORY_SEPARATOR
+            . $themeName;
+    }
+
+    private function publicBasePath(): string
+    {
+        $publicBasePath = (string) ($this->config['site']['public_base_path'] ?? '');
+        if ($publicBasePath !== '') {
+            return $publicBasePath;
+        }
+
+        return (string) ($this->config['site']['base_path'] ?? '');
+    }
+
+    private function renderTemplate(string $template, array $context): string
+    {
+        $template = $this->renderSections($template, $context);
+
+        $template = preg_replace_callback('/\{\{\{\s*([a-zA-Z0-9_.]+)\s*\}\}\}/', function (array $matches) use ($context): string {
+            $name = $matches[1];
+            if (!isset($this->allowedHtmlVariables[$name])) {
+                $this->blockedHtmlVariables[] = $name;
+                return '';
             }
 
-            if ($stack === []) {
-                $root[] = $node;
-                $index = count($root) - 1;
-                $stack[] = ['level' => $level, 'node' => &$root[$index]];
-                continue;
+            $resolved = $this->resolve($context, $name);
+            if (!$resolved['found']) {
+                $this->undefinedVariables[] = $name;
+                return '';
             }
 
-            $parent = &$stack[count($stack) - 1]['node'];
-            $parent['children'][] = $node;
-            $index = count($parent['children']) - 1;
-            $stack[] = ['level' => $level, 'node' => &$parent['children'][$index]];
-            unset($parent);
-        }
+            return $this->stringValue($resolved['value']);
+        }, $template) ?? $template;
 
-        return '<nav class="toc" aria-label="目次"><ul>' . $this->renderTocNodes($root) . '</ul></nav>';
-    }
-
-    private function renderTocNodes(array $nodes): string
-    {
-        $html = '';
-        foreach ($nodes as $node) {
-            $html .= '<li><a href="#' . $this->escape((string) $node['id']) . '">' . $this->escape((string) $node['label']) . '</a>';
-            if ($node['children'] !== []) {
-                $html .= '<ul>' . $this->renderTocNodes($node['children']) . '</ul>';
-            }
-            $html .= '</li>';
-        }
-
-        return $html;
-    }
-
-    private function inline(string $text): string
-    {
-        $placeholders = [];
-        $codeParts = preg_split('/(`[^`\n]+`)/', $text, -1, PREG_SPLIT_DELIM_CAPTURE);
-        if ($codeParts === false) {
-            return $this->allowRawHtml ? $text : $this->escape($text);
-        }
-
-        $output = '';
-        foreach ($codeParts as $part) {
-            if (strlen($part) >= 2 && $part[0] === '`' && substr($part, -1) === '`') {
-                $output .= '<code>' . $this->escape(substr($part, 1, -1)) . '</code>';
-                continue;
+        return preg_replace_callback('/\{\{\s*([a-zA-Z0-9_.]+)\s*\}\}/', function (array $matches) use ($context): string {
+            $name = $matches[1];
+            $resolved = $this->resolve($context, $name);
+            if (!$resolved['found']) {
+                $this->undefinedVariables[] = $name;
+                return '';
             }
 
-            $part = preg_replace_callback('/｜([^《》\n]+)《([^《》\n]+)》/u', function (array $matches) use (&$placeholders): string {
-                $token = 'TOMOSINLINE' . count($placeholders) . 'TOKEN';
-                $placeholders[$token] = '<ruby>' . $this->escape($matches[1]) . '<rt>' . $this->escape($matches[2]) . '</rt></ruby>';
-                return $token;
-            }, $part) ?? $part;
-
-            if (!$this->allowRawHtml) {
-                $part = preg_replace_callback(
-                    '/<!--.*?-->|<\/?[A-Za-z][A-Za-z0-9:-]*(?:\s[^>]*|\/?)>/s',
-                    function (array $matches) use (&$placeholders): string {
-                        $token = 'TOMOSINLINE' . count($placeholders) . 'TOKEN';
-                        $placeholders[$token] = $this->escape($matches[0]);
-                        return $token;
-                    },
-                    $part
-                ) ?? $part;
-                $part = $this->escape($part);
+            $value = $this->stringValue($resolved['value']);
+            if (isset($this->urlVariables[$name]) || $name === 'url') {
+                $value = Security::sanitizeAttributeUrl($value);
+            } elseif (isset($this->absoluteUrlVariables[$name])) {
+                $value = Security::safeHref($value);
             }
 
-            $part = preg_replace_callback('/\[([^\]\n]+)\]\(([^)\s]+)\)/', function (array $matches) use (&$placeholders): string {
-                $url = Security::safeHref($matches[2]);
-                if (strpos($url, '/') === 0) {
-                    $url = Security::publicUrl($url, $this->publicBasePath);
-                }
-                $token = 'TOMOSINLINE' . count($placeholders) . 'TOKEN';
-                $placeholders[$token] = '<a href="' . $this->escape($url) . '">' . $matches[1] . '</a>';
-                return $token;
-            }, $part) ?? $part;
-
-            $part = preg_replace_callback('/(?:&lt;|<)(https?:\/\/[^\s>&]+)(?:&gt;|>)/i', function (array $matches) use (&$placeholders): string {
-                return $this->autolinkPlaceholder($matches[1], $placeholders);
-            }, $part) ?? $part;
-
-            $part = preg_replace_callback('~(?<![A-Za-z0-9_\/"\'=])(https?://[^\s<]+)~i', function (array $matches) use (&$placeholders): string {
-                return $this->autolinkPlaceholder($matches[1], $placeholders);
-            }, $part) ?? $part;
-
-            $part = preg_replace('/(\*\*\*|___)(.+?)\1/s', '<em><strong>$2</strong></em>', $part) ?? $part;
-            $part = preg_replace('/~~(.+?)~~/s', '<del>$1</del>', $part) ?? $part;
-            $part = preg_replace('/(\*\*|__)(.+?)\1/s', '<strong>$2</strong>', $part) ?? $part;
-            $part = preg_replace('/(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)/s', '<em>$1</em>', $part) ?? $part;
-            $part = preg_replace('/(?<!_)_(?!_)(.+?)(?<!_)_(?!_)/s', '<em>$1</em>', $part) ?? $part;
-
-            $output .= $part;
-        }
-
-        return strtr($output, $placeholders);
+            return $this->escape($value);
+        }, $template) ?? $template;
     }
 
-    private function autolinkPlaceholder(string $source, array &$placeholders): string
+    private function renderSections(string $template, array $context): string
     {
-        $source = html_entity_decode($source, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        $trailing = '';
-        while ($source !== '' && preg_match('/[.,!?;:]$/', $source) === 1) {
-            $trailing = substr($source, -1) . $trailing;
-            $source = substr($source, 0, -1);
-        }
-        $safe = Security::safeHref($source);
-        if ($safe === '#') {
-            return $this->escape($source . $trailing);
-        }
+        $pattern = '/\{\{#\s*([a-zA-Z0-9_.]+)\s*\}\}(.*?)\{\{\/\s*\1\s*\}\}/s';
 
-        $token = 'TOMOSINLINE' . count($placeholders) . 'TOKEN';
-        $placeholders[$token] = '<a href="' . $this->escape($safe) . '">' . $this->escape($safe) . '</a>' . $this->escape($trailing);
-        return $token;
-    }
-
-    private function flushParagraph(array &$html, array &$paragraph): void
-    {
-        if ($paragraph === []) {
-            return;
-        }
-
-        $lines = [];
-        foreach ($paragraph as $line) {
-            $lines[] = $this->inline($line);
-        }
-        $html[] = '<p>' . implode('<br>', $lines) . '</p>';
-        $paragraph = [];
-    }
-
-    private function listMatch(string $line): ?array
-    {
-        if (preg_match('/^(\s*)[-*+]\s+(.+)$/', $line, $matches) === 1) {
-            return ['indent' => strlen($matches[1]), 'type' => 'ul', 'text' => $matches[2]];
-        }
-        if (preg_match('/^(\s*)\d+[.)]\s+(.+)$/', $line, $matches) === 1) {
-            return ['indent' => strlen($matches[1]), 'type' => 'ol', 'text' => $matches[2]];
-        }
-
-        return null;
-    }
-
-    private function renderList(array $lines, int &$index, int $indent, string $type): string
-    {
-        $items = [];
-        $lineCount = count($lines);
-        while ($index < $lineCount) {
-            $match = $this->listMatch($lines[$index]);
-            if ($match === null || $match['indent'] !== $indent || $match['type'] !== $type) {
-                break;
-            }
-
-            $item = '<li>' . $this->listItemInline($match['text']);
-            $index++;
-
-            while (true) {
-                $lookahead = $index;
-                while ($lookahead < $lineCount && trim($lines[$lookahead]) === '') {
-                    $lookahead++;
-                }
-                $child = $lookahead < $lineCount ? $this->listMatch($lines[$lookahead]) : null;
-                if ($child === null || $child['indent'] <= $indent) {
-                    break;
+        do {
+            $changed = false;
+            $template = preg_replace_callback($pattern, function (array $matches) use ($context, &$changed): string {
+                $changed = true;
+                $name = $matches[1];
+                $block = $matches[2];
+                $resolved = $this->resolve($context, $name);
+                if (!$resolved['found']) {
+                    $this->undefinedVariables[] = $name;
+                    return '';
                 }
 
-                $index = $lookahead;
-                $item .= $this->renderList($lines, $index, $child['indent'], $child['type']);
+                $value = $resolved['value'];
+                if (is_array($value)) {
+                    if ($value === []) {
+                        return '';
+                    }
+
+                    $html = '';
+                    $lastIndex = count($value) - 1;
+                    foreach ($value as $index => $item) {
+                        if (!is_array($item)) {
+                            continue;
+                        }
+                        $itemContext = array_merge($context, $item);
+                        $itemContext['index'] = $index;
+                        $itemContext['first'] = $index === 0;
+                        $itemContext['last'] = $index === $lastIndex;
+                        $html .= $this->renderTemplate($block, $itemContext);
+                    }
+                    return $html;
+                }
+
+                return $value ? $this->renderTemplate($block, $context) : '';
+            }, $template) ?? $template;
+        } while ($changed && preg_match($pattern, $template) === 1);
+
+        return $template;
+    }
+
+    private function loadTemplate(string $name): string
+    {
+        $path = $this->themePath . DIRECTORY_SEPARATOR . 'templates' . DIRECTORY_SEPARATOR . $name;
+        $content = is_file($path) ? file_get_contents($path) : false;
+
+        if ($content === false) {
+            throw new \RuntimeException('Theme template not found: ' . $name);
+        }
+
+        return $content;
+    }
+
+    private function templateExists(string $name): bool
+    {
+        return is_file($this->themePath . DIRECTORY_SEPARATOR . 'templates' . DIRECTORY_SEPARATOR . $name);
+    }
+
+    private function resolve(array $context, string $path): array
+    {
+        $value = $context;
+        foreach (explode('.', $path) as $part) {
+            if (!is_array($value) || !array_key_exists($part, $value)) {
+                return ['found' => false, 'value' => null];
             }
-
-            $item .= '</li>';
-            $items[] = $item;
+            $value = $value[$part];
         }
 
-        return '<' . $type . '>' . implode("\n", $items) . '</' . $type . '>';
-    }
-
-    private function listItemInline(string $text): string
-    {
-        if (preg_match('/^\[([ xX])\]\s+(.+)$/s', $text, $matches) === 1) {
-            $checked = strtolower($matches[1]) === 'x' ? ' checked' : '';
-            return '<input type="checkbox" disabled' . $checked . '> ' . $this->inline($matches[2]);
-        }
-
-        return $this->inline($text);
-    }
-
-    private function isTableHeader(string $headerLine, string $separatorLine): bool
-    {
-        $headerCells = $this->splitTableRow($headerLine);
-        $separatorCells = $this->splitTableRow($separatorLine);
-
-        if (count($headerCells) < 2 || count($headerCells) !== count($separatorCells)) {
-            return false;
-        }
-
-        foreach ($separatorCells as $cell) {
-            if (preg_match('/^:?-{3,}:?$/', trim($cell)) !== 1) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    private function isTableBodyLine(string $line): bool
-    {
-        return trim($line) !== '' && strpos($line, '|') !== false;
-    }
-
-    private function tableHtml(array $lines): string
-    {
-        $headers = $this->splitTableRow($lines[0]);
-        $alignments = $this->tableAlignments($this->splitTableRow($lines[1]));
-        $columnCount = count($headers);
-        $html = ['<div class="table-scroll">', '<table>', '<thead>', '<tr>'];
-
-        foreach ($headers as $index => $header) {
-            $html[] = '<th' . $this->alignmentAttribute($alignments[$index] ?? '') . '>' . $this->inline(trim($header)) . '</th>';
-        }
-        $html[] = '</tr>';
-        $html[] = '</thead>';
-        $html[] = '<tbody>';
-
-        for ($i = 2, $count = count($lines); $i < $count; $i++) {
-            $cells = $this->normalizeTableCells($this->splitTableRow($lines[$i]), $columnCount);
-            $html[] = '<tr>';
-            foreach ($cells as $index => $cell) {
-                $html[] = '<td' . $this->alignmentAttribute($alignments[$index] ?? '') . '>' . $this->inline(trim($cell)) . '</td>';
-            }
-            $html[] = '</tr>';
-        }
-
-        $html[] = '</tbody>';
-        $html[] = '</table>';
-        $html[] = '</div>';
-        return implode("\n", $html);
-    }
-
-    private function splitTableRow(string $line): array
-    {
-        $line = trim($line);
-        if (strpos($line, '|') === 0) {
-            $line = substr($line, 1);
-        }
-        if (substr($line, -1) === '|') {
-            $line = substr($line, 0, -1);
-        }
-
-        $cells = preg_split('/(?<!\\\\)\|/', $line);
-        if ($cells === false) {
-            return [];
-        }
-
-        return array_map(static fn (string $cell): string => str_replace('\\|', '|', $cell), $cells);
-    }
-
-    private function tableAlignments(array $separatorCells): array
-    {
-        $alignments = [];
-        foreach ($separatorCells as $cell) {
-            $cell = trim($cell);
-            $left = strpos($cell, ':') === 0;
-            $right = substr($cell, -1) === ':';
-            $alignments[] = $left && $right ? 'center' : ($right ? 'right' : ($left ? 'left' : ''));
-        }
-
-        return $alignments;
-    }
-
-    private function normalizeTableCells(array $cells, int $columnCount): array
-    {
-        if (count($cells) > $columnCount) {
-            return array_slice($cells, 0, $columnCount);
-        }
-        while (count($cells) < $columnCount) {
-            $cells[] = '';
-        }
-        return $cells;
-    }
-
-    private function alignmentAttribute(string $alignment): string
-    {
-        if (!in_array($alignment, ['left', 'center', 'right'], true)) {
-            return '';
-        }
-        return ' class="align-' . $alignment . '"';
+        return ['found' => true, 'value' => $value];
     }
 
     private function escape(string $value): string
     {
         return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    }
+
+    private function stringValue($value): string
+    {
+        if (is_scalar($value) || $value === null) {
+            return (string) $value;
+        }
+
+        return '';
+    }
+
+    private function assertThemeDoesNotContainPhp(): void
+    {
+        $themeRoot = realpath($this->themePath);
+        if ($themeRoot === false || !is_dir($themeRoot)) {
+            throw new \RuntimeException('Theme directory not found.');
+        }
+
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($themeRoot, \FilesystemIterator::SKIP_DOTS)
+        );
+
+        foreach ($iterator as $file) {
+            if ($file->isFile() && in_array(strtolower($file->getExtension()), ['php', 'phtml', 'phar', 'php5', 'php7'], true)) {
+                throw new \RuntimeException('Theme PHP files are not allowed.');
+            }
+        }
     }
 }

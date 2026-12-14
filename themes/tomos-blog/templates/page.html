@@ -4,8 +4,8 @@
     <p class="creator-kicker">WRITTEN BY</p>
     <h2><a href="{{ site.home_url }}">{{ site.name }}</a></h2>
     <p>{{ site.description }}</p>
-    <nav aria-label="著者リンク">
-      <a href="{{ nav.about_url }}">プロフィール</a>
+    <nav aria-label="{{ theme.text.author_links }}">
+      <a href="{{ nav.about_url }}">{{ theme.text.profile }}</a>
       {{# site.feed_url }}<a href="{{ site.feed_url }}">RSS</a>{{/ site.feed_url }}
     </nav>
   </aside>

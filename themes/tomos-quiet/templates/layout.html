@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="{{ page.language }}">
+<html lang="{{ page.language }}" dir="{{ page.direction }}">
 <head>
   {{{ site.analytics_html }}}
   <meta charset="utf-8">
@@ -12,12 +12,12 @@
   <div class="quiet-shell">
     <header class="site-header">
       <a class="site-title" href="{{ site.home_url }}">{{ site.name }}</a>
-      <nav class="site-links" aria-label="主要ページ">
+      <nav class="site-links" aria-label="{{ theme.text.primary_pages }}">
         {{# nav.primary_items }}<a href="{{ url }}">{{ label }}</a>{{/ nav.primary_items }}
       </nav>
       <details class="mobile-menu">
-        <summary aria-label="メニューを開く"><span aria-hidden="true">☰</span><span>メニュー</span></summary>
-        <nav aria-label="モバイルメニュー">
+        <summary aria-label="{{ theme.text.open_menu }}"><span aria-hidden="true">☰</span><span>{{ theme.text.menu }}</span></summary>
+        <nav aria-label="{{ theme.text.mobile_menu }}">
           {{# nav.primary_items }}<a href="{{ url }}">{{ label }}</a>{{/ nav.primary_items }}
         </nav>
       </details>
@@ -29,7 +29,7 @@
 
     <footer class="site-footer">
       <a href="{{ site.home_url }}">{{ site.name }}</a>
-      <a href="https://tomoswords.org/docs/">Tomosの使い方</a>
+      <a href="https://tomoswords.org/docs/">{{ theme.text.product_docs }}</a>
     </footer>
   </div>
 </body>

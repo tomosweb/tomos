@@ -46,7 +46,9 @@ final class App
         $markdownParser = new MarkdownParser(
             (bool) $this->config['security']['allow_raw_html'],
             $publicBasePath,
-            (string) ($this->config['paths']['cache_dir'] ?? '')
+            (string) ($this->config['paths']['cache_dir'] ?? ''),
+            null,
+            (string) ($this->config['site']['language'] ?? 'ja')
         );
         $htmlCache = new HtmlCache(
             (string) $this->config['paths']['cache_dir'],
@@ -58,7 +60,8 @@ final class App
         $performance->lap('route_resolve');
         $pages = $metadataIndex !== null ? $this->loadPages($metadataIndex, $performance) : [];
         $performance->lap('pages_ready');
-        $navigation = new NavigationBuilder($publicBasePath, $this->themeSettings()->settings()['navigation'] ?? []);
+        $language = (string) ($this->config['site']['language'] ?? 'ja');
+        $navigation = new NavigationBuilder($publicBasePath, $this->themeSettings()->settings()['navigation'] ?? [], $language);
 
         if ($route->isValid && $this->isRobotsRoute($route->urlPath)) {
             header('Content-Type: text/plain; charset=utf-8');
@@ -101,14 +104,14 @@ final class App
         }
 
         if ($route->isValid && $this->isSearchRoute($route->urlPath)) {
-            $searchIndex = new SearchIndex($pages, $publicBasePath);
+            $searchIndex = new SearchIndex($pages, $publicBasePath, $language);
             $performance->lap('search_index_ready');
             echo $this->renderSearchPage($renderer, $navigation, $searchIndex, $pages, $requestUri, $publicBasePath);
             return;
         }
 
         if ($route->isValid && $this->isTagsRoute($route->urlPath)) {
-            $tagIndex = new TagIndex($pages, $publicBasePath);
+            $tagIndex = new TagIndex($pages, $publicBasePath, $language);
             $performance->lap('tag_index_ready');
             echo $this->renderTagsPage($renderer, $navigation, $tagIndex, $pages, $route->urlPath, $publicBasePath);
             return;
@@ -337,7 +340,7 @@ final class App
             return '';
         }
 
-        $html = '<footer class="page-tags" aria-label="タグ">';
+        $html = '<footer class="page-tags" aria-label="' . htmlspecialchars(PublicText::text((string) ($this->config['site']['language'] ?? 'ja'), 'tag'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '">';
         foreach (array_values($clean) as $tag) {
             $slug = str_replace('.', '%2E', rawurlencode($tag));
             $href = rtrim(Security::publicUrl('/tags/', $publicBasePath), '/') . '/' . $slug;
@@ -408,9 +411,11 @@ final class App
         array $pages,
         string $currentUrl
     ): string {
-        $title = 'ページが見つかりません';
-        $description = '指定されたページは存在しないか、非公開になっています。';
-        $content = $markdownParser->toHtml('指定されたページは存在しないか、非公開になっています。' . "\n\n" . '[トップページへ戻る](/)');
+        $language = (string) ($this->config['site']['language'] ?? 'ja');
+        $title = PublicText::text($language, 'not_found');
+        $description = PublicText::text($language, 'not_found_description');
+        $homeLink = strtolower(explode('-', LanguageTag::fallback($language))[0]) === 'ja' ? '[トップページへ戻る](/)' : '[Return to the home page](/)';
+        $content = $markdownParser->toHtml($description . "\n\n" . $homeLink);
 
         return $this->renderPage($renderer, $navigation, $pages, [
             'title' => $title,
@@ -444,8 +449,8 @@ final class App
     ): string {
         if ($urlPath === '/tags' || $urlPath === '/tags/') {
             return $this->renderPage($renderer, $navigation, $pages, [
-                'title' => 'タグ一覧',
-                'description' => 'タグからページを探します。',
+                'title' => PublicText::text((string) ($this->config['site']['language'] ?? 'ja'), 'tags'),
+                'description' => PublicText::text((string) ($this->config['site']['language'] ?? 'ja'), 'tags_description'),
                 'url' => Security::publicUrl('/tags/', $publicBasePath),
                 'page_type' => 'website',
                 'title_explicit' => true,
@@ -453,7 +458,7 @@ final class App
                 'published' => '',
                 'updated' => '',
                 'image' => '',
-                'excerpt' => 'タグからページを探します。',
+                'excerpt' => PublicText::text((string) ($this->config['site']['language'] ?? 'ja'), 'tags_description'),
                 'tags' => [],
                 'tags_html' => '',
                 'content' => $tagIndex->indexHtml(),
@@ -467,8 +472,8 @@ final class App
         if ($tag === null) {
             http_response_code(404);
             return $this->renderPage($renderer, $navigation, $pages, [
-                'title' => 'タグが見つかりません',
-                'description' => '指定されたタグのページはありません。',
+                'title' => PublicText::text((string) ($this->config['site']['language'] ?? 'ja'), 'tag_not_found'),
+                'description' => PublicText::text((string) ($this->config['site']['language'] ?? 'ja'), 'tag_page_empty'),
                 'url' => '',
                 'page_type' => 'website',
                 'title_explicit' => true,
@@ -476,20 +481,20 @@ final class App
                 'published' => '',
                 'updated' => '',
                 'image' => '',
-                'excerpt' => '指定されたタグのページはありません。',
+                'excerpt' => PublicText::text((string) ($this->config['site']['language'] ?? 'ja'), 'tag_page_empty'),
                 'tags' => [],
                 'tags_html' => '',
-                'content' => '<p>指定されたタグのページはありません。</p>',
+                'content' => '<p>' . htmlspecialchars(PublicText::text((string) ($this->config['site']['language'] ?? 'ja'), 'tag_page_empty'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</p>',
                 'internal_url' => $urlPath,
                 'is_not_found' => true,
-                'breadcrumbs' => $navigation->notFoundBreadcrumbs('タグが見つかりません'),
+                'breadcrumbs' => $navigation->notFoundBreadcrumbs(PublicText::text((string) ($this->config['site']['language'] ?? 'ja'), 'tag_not_found')),
                 'track_page' => false,
             ]);
         }
 
         return $this->renderPage($renderer, $navigation, $pages, [
-            'title' => 'タグ: ' . $tag,
-            'description' => 'タグ「' . $tag . '」のページ一覧です。',
+            'title' => PublicText::text((string) ($this->config['site']['language'] ?? 'ja'), 'tag') . ': ' . $tag,
+            'description' => PublicText::interpolate((string) ($this->config['site']['language'] ?? 'ja'), 'tag_description', ['tag' => $tag]),
             'url' => $tagIndex->tagUrl($tag),
             'page_type' => 'website',
             'title_explicit' => true,
@@ -497,7 +502,7 @@ final class App
             'published' => '',
             'updated' => '',
             'image' => '',
-            'excerpt' => 'タグ「' . $tag . '」のページ一覧です。',
+            'excerpt' => PublicText::interpolate((string) ($this->config['site']['language'] ?? 'ja'), 'tag_description', ['tag' => $tag]),
             'tags' => [],
             'tags_html' => '',
             'content' => $tagIndex->tagPageHtml($tag),
@@ -517,8 +522,8 @@ final class App
         $query = $this->queryParam($requestUri, 'q');
 
         return $this->renderPage($renderer, $navigation, $pages, [
-            'title' => '検索',
-            'description' => 'サイト内を検索します。',
+            'title' => PublicText::text((string) ($this->config['site']['language'] ?? 'ja'), 'search'),
+            'description' => PublicText::text((string) ($this->config['site']['language'] ?? 'ja'), 'search_description'),
             'url' => Security::publicUrl('/search/', $publicBasePath),
             'page_type' => 'website',
             'title_explicit' => true,
@@ -526,7 +531,7 @@ final class App
             'published' => '',
             'updated' => '',
             'image' => '',
-            'excerpt' => 'サイト内を検索します。',
+            'excerpt' => PublicText::text((string) ($this->config['site']['language'] ?? 'ja'), 'search_description'),
             'tags' => [],
             'tags_html' => '',
             'content' => $searchIndex->pageHtml($query),
@@ -542,8 +547,8 @@ final class App
         string $publicBasePath
     ): string {
         return $this->renderPage($renderer, $navigation, $pages, [
-            'title' => 'すべての項目',
-            'description' => '公開中のすべてのページを一覧します。',
+            'title' => PublicText::text((string) ($this->config['site']['language'] ?? 'ja'), 'all'),
+            'description' => PublicText::text((string) ($this->config['site']['language'] ?? 'ja'), 'all_description'),
             'url' => Security::publicUrl('/all/', $publicBasePath),
             'page_type' => 'website',
             'title_explicit' => true,
@@ -551,7 +556,7 @@ final class App
             'published' => '',
             'updated' => '',
             'image' => '',
-            'excerpt' => '公開中のすべてのページを一覧します。',
+            'excerpt' => PublicText::text((string) ($this->config['site']['language'] ?? 'ja'), 'all_description'),
             'tags' => [],
             'tags_html' => '',
             'content' => $navigation->pageList($pages),
@@ -568,7 +573,7 @@ final class App
         $date = trim((string) ($page['date'] ?? ''));
         $updated = trim((string) ($page['updated'] ?? ''));
         $page['show_updated'] = $updated !== '' && $updated !== $date;
-        $page['meta_html'] = $this->pageMetaHtml($date, $updated);
+        $page['meta_html'] = $this->pageMetaHtml($date, $updated, (string) ($page['language'] ?? $this->config['site']['language'] ?? 'ja'));
         $folder = ($page['page_type'] ?? '') === 'virtual_folder_index'
             ? trim((string) ($page['folder_path'] ?? ''), '/')
             : $this->folderFromIndexPath((string) ($page['path'] ?? ''));
@@ -584,7 +589,7 @@ final class App
             : '';
 
         $needsTagContext = isset($requiredVariables['tag.list']) || isset($requiredVariables['tag.items']);
-        $tagIndex = $needsTagContext ? new TagIndex($pages, $this->publicBasePath()) : null;
+        $tagIndex = $needsTagContext ? new TagIndex($pages, $this->publicBasePath(), (string) ($page['language'] ?? $this->config['site']['language'] ?? 'ja')) : null;
 
         return $renderer->renderPage($page + [
             'toc' => '',
@@ -623,17 +628,17 @@ final class App
         ]);
     }
 
-    private function pageMetaHtml(string $date, string $updated): string
+    private function pageMetaHtml(string $date, string $updated, string $language = 'ja'): string
     {
         $items = [];
         if ($date !== '') {
-            $escapedDate = $this->escape($date);
-            $items[] = '<time datetime="' . $escapedDate . '">公開日: ' . $escapedDate . '</time>';
+            $escapedDate = $this->escape(PublicText::date($date, $language));
+            $items[] = '<time datetime="' . $this->escape($date) . '">' . $this->escape(PublicText::text($language, 'published')) . ': ' . $escapedDate . '</time>';
         }
 
         if ($updated !== '' && $updated !== $date) {
-            $escapedUpdated = $this->escape($updated);
-            $items[] = '<time datetime="' . $escapedUpdated . '">更新日: ' . $escapedUpdated . '</time>';
+            $escapedUpdated = $this->escape(PublicText::date($updated, $language));
+            $items[] = '<time datetime="' . $this->escape($updated) . '">' . $this->escape(PublicText::text($language, 'updated')) . ': ' . $escapedUpdated . '</time>';
         }
 
         if ($items === []) {

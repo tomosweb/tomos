@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="{{ page.language }}">
+<html lang="{{ page.language }}" dir="{{ page.direction }}">
 <head>
   {{{ site.analytics_html }}}
   <meta charset="utf-8">
@@ -15,13 +15,13 @@
     <p class="site-description">{{ site.description }}</p>
 
     <details class="mobile-menu">
-      <summary class="mobile-menu-button" aria-label="ページ一覧を開く">
+      <summary class="mobile-menu-button" aria-label="{{ theme.text.open_menu }}">
         <span class="mobile-menu-icon" aria-hidden="true">☰</span>
-        <span class="mobile-menu-label">Menu</span>
+        <span class="mobile-menu-label">{{ theme.text.menu }}</span>
       </summary>
 
       <div class="mobile-menu-panel">
-        <nav class="mobile-global-nav" aria-label="主要ページ">
+        <nav class="mobile-global-nav" aria-label="{{ theme.text.primary_pages }}">
           {{# nav.primary_items }}<a href="{{ url }}">{{ label }}</a>{{/ nav.primary_items }}
         </nav>
 

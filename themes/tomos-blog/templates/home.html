@@ -9,8 +9,8 @@
       <p class="creator-kicker">PERSONAL PUBLISHING</p>
       <h1>{{ site.name }}</h1>
       <p class="creator-description">{{ site.description }}</p>
-      <nav class="creator-profile-links" aria-label="プロフィールリンク">
-        <a href="{{ nav.home_url }}">Home</a>
+      <nav class="creator-profile-links" aria-label="{{ theme.text.profile_links }}">
+        <a href="{{ nav.home_url }}">{{ theme.text.home }}</a>
         <a href="{{ nav.about_url }}">About</a>
         {{# site.feed_url }}<a href="{{ site.feed_url }}">RSS</a>{{/ site.feed_url }}
       </nav>
@@ -23,14 +23,14 @@
       <header class="creator-section-header">
         <div>
           <p class="creator-kicker">LATEST STORIES</p>
-          <h2 id="creator-archive-title">記事一覧</h2>
+          <h2 id="creator-archive-title">{{ theme.text.article_list }}</h2>
         </div>
-        <p>日々の記録と、作って考えたこと。</p>
+        <p>{{ theme.text.blog_intro }}</p>
       </header>
       {{{ list.latest_pages }}}
-      <nav class="creator-more" aria-label="記事一覧へのリンク">
+      <nav class="creator-more" aria-label="{{ theme.text.article_list_link }}">
         {{# nav.primary_items }}
-        <a href="{{ url }}" data-nav-type="{{ type }}">{{ label }} の記事を見る <span aria-hidden="true">→</span></a>
+        <a href="{{ url }}" data-nav-type="{{ type }}">{{ theme.text.view_articles_prefix }}{{ label }}{{ theme.text.view_articles_suffix }} <span aria-hidden="true">→</span></a>
         {{/ nav.primary_items }}
       </nav>
     </section>

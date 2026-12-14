@@ -1,9 +1,9 @@
 <div class="quiet-layout quiet-list-layout">
-  <aside class="quiet-profile" aria-label="プロフィール">
+  <aside class="quiet-profile" aria-label="{{ theme.text.profile }}">
     <p class="quiet-profile-name">{{ site.name }}</p>
     <p class="quiet-profile-description">{{ site.description }}</p>
-    <nav class="quiet-profile-links" aria-label="プロフィールリンク">
-      <a href="{{ nav.about_url }}">プロフィール</a>
+    <nav class="quiet-profile-links" aria-label="{{ theme.text.profile_links }}">
+      <a href="{{ nav.about_url }}">{{ theme.text.profile }}</a>
       {{# site.feed_url }}<a href="{{ site.feed_url }}">RSS</a>{{/ site.feed_url }}
     </nav>
   </aside>

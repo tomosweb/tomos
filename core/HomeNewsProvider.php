@@ -9,12 +9,14 @@ final class HomeNewsProvider
     private array $pages;
     private array $settings;
     private string $publicBasePath;
+    private string $language;
 
-    public function __construct(array $pages, array $settings, string $publicBasePath = '')
+    public function __construct(array $pages, array $settings, string $publicBasePath = '', string $language = 'ja')
     {
         $this->pages = $pages;
         $this->settings = $settings;
         $this->publicBasePath = $publicBasePath;
+        $this->language = LanguageTag::fallback($language);
     }
 
     public static function fromConfig(array $config, ThemeSettings $themeSettings, string $publicBasePath = ''): self
@@ -34,7 +36,7 @@ final class HomeNewsProvider
             }
         }
 
-        return new self($pages, $themeSettings->settings(), $publicBasePath);
+        return new self($pages, $themeSettings->settings(), $publicBasePath, (string) ($config['site']['language'] ?? 'ja'));
     }
 
     public function context(): array
@@ -78,7 +80,7 @@ final class HomeNewsProvider
             }
             $result[] = [
                 'date' => $date,
-                'date_display' => $date,
+                'date_display' => PublicText::date($date, $this->language),
                 'title' => $title,
                 'url' => Security::publicUrl($url, $this->publicBasePath),
             ];
