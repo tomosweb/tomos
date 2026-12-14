@@ -130,7 +130,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ];
                     $form = submittedFormValues($_POST);
                 } else {
-                    $narrowed = Tomos\MembersSiteVisibilityManager::narrow($config, $nextVisibility);
+                    $narrowed = Tomos\MembersSiteVisibilityManager::narrow($config, $nextVisibility, (int) $preview['count']);
                     if (empty($narrowed['ok'])) {
                         $errors[] = (string) ($narrowed['error'] ?? '記事の一括変更に失敗しました。');
                     } elseif (!Tomos\ConfigWriter::write($configPath, $newConfig, $rootDir)) {
