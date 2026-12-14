@@ -353,11 +353,11 @@ final class PostUpload
         }
         $normalized = MembersAccessPolicy::normalize($requested);
         if ($normalized === null) {
-            throw new \InvalidArgumentException('記事の公開範囲が正しくありません。');
+            return null;
         }
         $updated = MembersArticleVisibility::set($markdown, $normalized);
         if (!is_string($updated)) {
-            throw new \InvalidArgumentException('Front Matterの公開範囲を安全に更新できませんでした。');
+            return null;
         }
         return $updated;
     }
