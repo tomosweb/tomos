@@ -484,9 +484,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $omittedImages = is_array($_POST['omit_images'] ?? null) ? $_POST['omit_images'] : [];
                     $handoffMarkdown = (string) ($_POST['tomos_handoff_markdown'] ?? '');
                     $handoffFilename = (string) ($_POST['tomos_handoff_filename'] ?? 'article.md');
+                    $requestedVisibility = is_string($_POST['members_article_visibility'] ?? null)
+                        ? trim((string) $_POST['members_article_visibility'])
+                        : '';
+                    $requestedVisibility = $requestedVisibility !== '' ? $requestedVisibility : null;
                     $uploadResult = $handoffMarkdown !== ''
-                        ? $upload->handleContentDeferredSocial($handoffMarkdown, $handoffFilename, (string) ($_POST['folder'] ?? ''), '', session_id(), $stagedFiles, $omittedImages, true, $submissionId)
-                        : $upload->handleDeferredSocial($_FILES['markdown_file'] ?? [], (string) ($_POST['folder'] ?? ''), '', session_id(), $stagedFiles, $omittedImages, true, $submissionId);
+                        ? $upload->handleContentDeferredSocial($handoffMarkdown, $handoffFilename, (string) ($_POST['folder'] ?? ''), '', session_id(), $stagedFiles, $omittedImages, true, $submissionId, $requestedVisibility)
+                        : $upload->handleDeferredSocial($_FILES['markdown_file'] ?? [], (string) ($_POST['folder'] ?? ''), '', session_id(), $stagedFiles, $omittedImages, true, $submissionId, $requestedVisibility);
                     if ($uploadResult->ok) {
                         $sessionStore->deleteOwned($uploadSessionId, session_id(), $submissionId);
                         $_SESSION['tomos_pending_social_content_path'] = $uploadResult->contentPath;
@@ -1753,6 +1757,16 @@ function renderUploadForm(string $token, array $config, string $submissionId): v
     echo '<label for="markdown_file">投稿するファイル</label>';
     echo '<input id="markdown_file" type="file" name="markdown_file" accept=".md,.markdown,.txt,text/markdown,text/plain">';
     echo '<p id="page-type-notice" class="hint" role="status" aria-live="polite">ファイルを選択すると投稿対象を表示します。</p>';
+    $members = is_array($config['members'] ?? null) ? $config['members'] : [];
+    $siteVisibility = Tomos\MembersAccessPolicy::siteVisibility(isset($members['site_visibility']) ? (string) $members['site_visibility'] : null);
+    $allowedVisibility = Tomos\MembersAccessPolicy::allowedArticleVisibilities($siteVisibility);
+    $visibilityLabels = ['public' => '一般公開', 'followers' => 'フォロワー限定', 'mutual' => '相互フォロー限定'];
+    echo '<label for="members_article_visibility">記事の公開範囲</label><select id="members_article_visibility" name="members_article_visibility">';
+    echo '<option value="">新規記事はサイト既定、更新記事は現在の設定を維持</option>';
+    foreach ($allowedVisibility as $visibility) {
+        echo '<option value="' . e($visibility) . '">' . e($visibilityLabels[$visibility] ?? $visibility) . '</option>';
+    }
+    echo '</select><p class="hint">サイト全体の公開範囲と同じか、より狭い範囲だけ選べます。</p>';
     echo '</section>';
     echo '<section class="post-block"><h3>' . tomosPostIcon('navigation') . '<span>公開先</span></h3>';
     echo '<label for="folder">保存先フォルダ</label>';
