@@ -212,15 +212,19 @@ final class PostUpload
         );
     }
 
-    public function handleDeferredSocial(array $file, string $folderInput, string $fileNameInput, ?string $sessionId = null, array $imageFiles = [], array $omittedImages = [], bool $trustedStagedImages = false, string $submissionId = ''): PostUploadResult
+    public function handleDeferredSocial(array $file, string $folderInput, string $fileNameInput, ?string $sessionId = null, array $imageFiles = [], array $omittedImages = [], bool $trustedStagedImages = false, string $submissionId = '', ?string $requestedVisibility = null): PostUploadResult
     {
         $input = PostUploadInput::read($file);
         if (!$input->canContinue) {
             return new PostUploadResult(false, $input->errors);
         }
 
+        $content = $this->applyRequestedVisibility($input->content, $requestedVisibility);
+        if (!is_string($content)) {
+            return new PostUploadResult(false, ['記事の公開範囲を確認できませんでした。']);
+        }
         return $this->handlePreparedContent(
-            $input->content,
+            $content,
             $input->originalFileName,
             $folderInput,
             $fileNameInput,
@@ -242,13 +246,18 @@ final class PostUpload
         array $imageFiles = [],
         array $omittedImages = [],
         bool $trustedStagedImages = false,
-        string $submissionId = ''
+        string $submissionId = '',
+        ?string $requestedVisibility = null
     ): PostUploadResult {
         if ($content === '') {
             return new PostUploadResult(false, ['空のファイルは投稿できません。']);
         }
         if (strlen($content) > PostUploadInput::MAX_BYTES) {
             return new PostUploadResult(false, ['ファイルサイズが大きすぎます。Markdownは1MBまでです。']);
+        }
+        $content = $this->applyRequestedVisibility($content, $requestedVisibility);
+        if (!is_string($content)) {
+            return new PostUploadResult(false, ['記事の公開範囲を確認できませんでした。']);
         }
         return $this->handlePreparedContent(
             $content,
@@ -335,6 +344,22 @@ final class PostUpload
         $warnings = array_merge($publish->warnings, $this->publisher->rebuildIndexes($contentPath));
         $result = new PostUploadResult(true, [], $warnings, $contentPath, $this->urlFromContentPath($contentPath), $this->absolutePublicUrl($this->urlFromContentPath($contentPath)), basename($contentPath), basename($contentPath), false, '', '', (string) ($metadata['title'] ?? ''), '', 'draft_publish', '', 0);
         return $this->attachSocialResult($result, $published);
+    }
+
+    private function applyRequestedVisibility(string $markdown, ?string $requested): ?string
+    {
+        if ($requested === null || trim($requested) === '') {
+            return $markdown;
+        }
+        $normalized = MembersAccessPolicy::normalize($requested);
+        if ($normalized === null) {
+            throw new \InvalidArgumentException('記事の公開範囲が正しくありません。');
+        }
+        $updated = MembersArticleVisibility::set($markdown, $normalized);
+        if (!is_string($updated)) {
+            throw new \InvalidArgumentException('Front Matterの公開範囲を安全に更新できませんでした。');
+        }
+        return $updated;
     }
 
     private function handlePreparedContent(
