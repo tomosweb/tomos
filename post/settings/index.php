@@ -180,7 +180,7 @@ function formValues(array $config): array
         'feature_rss' => !empty($config['features']['rss']),
         'rss_path_prefix' => (string) ($config['feed']['path_prefix'] ?? ''),
         'feature_sitemap' => !empty($config['features']['sitemap']),
-        'members_site_visibility' => Tomos\\MembersAccessPolicy::siteVisibility(is_string($members['site_visibility'] ?? null) ? $members['site_visibility'] : null),
+        'members_site_visibility' => Tomos\MembersAccessPolicy::siteVisibility(is_string($members['site_visibility'] ?? null) ? $members['site_visibility'] : null),
         'members_owner_did' => is_string($members['owner_did'] ?? null) ? $members['owner_did'] : '',
     ];
 }
