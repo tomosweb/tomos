@@ -263,10 +263,6 @@ final class PostUpload
         if (!is_string($content)) {
             return new PostUploadResult(false, ['記事の公開範囲を確認できませんでした。']);
         }
-        $content = $this->applyRequestedVisibility($content, $requestedVisibility);
-        if (!is_string($content)) {
-            return new PostUploadResult(false, ['記事の公開範囲を確認できませんでした。']);
-        }
         return $this->handlePreparedContent(
             $content,
             $originalFileName,
@@ -298,6 +294,10 @@ final class PostUpload
         }
         if (strlen($content) > PostUploadInput::MAX_BYTES) {
             return new PostUploadResult(false, ['ファイルサイズが大きすぎます。Markdownは1MBまでです。']);
+        }
+        $content = $this->applyRequestedVisibility($content, $requestedVisibility);
+        if (!is_string($content)) {
+            return new PostUploadResult(false, ['記事の公開範囲を確認できませんでした。']);
         }
         return $this->handlePreparedContent(
             $content,
