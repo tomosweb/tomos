@@ -62,6 +62,7 @@ final class App
         $route = $router->resolve($requestUri);
         $performance->lap('route_resolve');
         $pages = $metadataIndex !== null ? $this->loadPages($metadataIndex, $performance) : [];
+        $allPages = $pages;
         $membersGate = new MembersAccessGate($this->config);
         $pages = $membersGate->filterVisiblePages($pages);
         $performance->lap('pages_ready');
@@ -126,7 +127,12 @@ final class App
             return;
         }
 
-        $page = $this->findIndexedPageForRoute($pages, $route);
+        $page = $this->findIndexedPageForRoute($allPages, $route);
+        if ($page !== null && !$membersGate->canView($page)) {
+            http_response_code(404);
+            echo $this->renderMembersAccessRequiredPage($renderer, $navigation, $pages, $route->urlPath);
+            return;
+        }
         $contentHtml = null;
         $contentToc = '';
         $relatedItems = [];
@@ -170,6 +176,11 @@ final class App
                 }
 
                 $page = $lookup->page;
+                if (!$membersGate->canView($page)) {
+                    http_response_code(404);
+                    echo $this->renderMembersAccessRequiredPage($renderer, $navigation, $pages, $route->urlPath);
+                    return;
+                }
                 $renderedContent = $this->renderMarkdownContent($page, $markdownParser, $pages, $publicBasePath, $htmlCache, $performance);
                 $contentHtml = $renderedContent['html'];
                 $contentToc = $renderedContent['toc'];
