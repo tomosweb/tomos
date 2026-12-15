@@ -54,11 +54,13 @@ jobs:
         env:
           TOMOS_RELEASE_FROM_REF: refs/tomos-test/v1.1.16
           TOMOS_RELEASE_TRANSITION_ARTIFACT_DIR: build/test-update
+          TOMOS_UPDATE_BOOTSTRAP: '1'
         run: |
           set -euo pipefail
           php tests/release_transition_check.php
           target_version="$(tr -d '[:space:]' < VERSION)"
           unzip -t "build/test-update/tomos-update-${TOMOS_RELEASE_FROM_VERSION}-to-${target_version}-TEST.zip"
+          unzip -t "build/test-update/tomos-update-${target_version}-recovery-TEST.zip"
           test -s build/test-update/test-public-key.pem
           test -s build/test-update/SHA256SUMS
           test -s build/test-update/TEST-ONLY.txt
