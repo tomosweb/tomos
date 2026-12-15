@@ -560,6 +560,7 @@ final class UpdateService
             || $path === 'docs/theme/theme-rules.json'
             || $path === 'index.php'
             || preg_match('#\A(core|post|setup|assets)/[A-Za-z0-9._/-]+\z#', $path) === 1;
+            || preg_match('#\Amembers/(?:oauth-client-metadata\.json\.php|login/index\.php|auth/callback/index\.php)\z#', $path) === 1;
     }
 
     private function isSafeZipPath(string $path): bool
