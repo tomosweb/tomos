@@ -53,7 +53,6 @@ jobs:
       - name: Build and verify test Update ZIP
         env:
           TOMOS_RELEASE_FROM_REF: refs/tomos-test/v1.1.16
-          TOMOS_UPDATE_BOOTSTRAP: '1'
           TOMOS_RELEASE_TRANSITION_ARTIFACT_DIR: build/test-update
         run: |
           set -euo pipefail
