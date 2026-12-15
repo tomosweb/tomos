@@ -36,6 +36,7 @@ core/InstalledIntegrityVerifier.php
 core/UpdaterSelfUpdate.php
 core/required-installed-files.txt
 core/InitialBundledThemes.php
+core/HomeArticleList.php
 core/PostBasicPage.php
 core/PostAuthRememberToken.php
 core/PostAuthPolicy.php
@@ -137,8 +138,11 @@ core/MembersAccessPolicy.php
 core/MembersArticleVisibility.php
 core/MembersSession.php
 members/oauth-client-metadata.json.php
+core/members-endpoints/client-metadata.php
 members/login/index.php
+core/members-endpoints/login.php
 members/auth/callback/index.php
+core/members-endpoints/callback.php
 core/MembersRelationshipResolver.php
 core/MembersAccessGate.php
 core/MembersAssetAccess.php

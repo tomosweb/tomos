@@ -155,6 +155,7 @@ final class PageRepository
             'image' => $metadata['image'],
             'tags' => $metadata['tags'],
             'draft' => $metadata['draft'],
+            'visibility' => $metadata['visibility'] ?? null,
             'file' => $realPath,
             'content_raw' => $parsed['body'],
             'body' => $parsed['body'],
