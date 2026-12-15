@@ -40,6 +40,7 @@ if (empty($_SESSION['tomos_post_settings_token'])) {
 
 $errors = [];
 $messages = [];
+$narrowingPreview = null;
 $form = formValues($config);
 $themeSettingsPath = $rootDir . '/theme-settings.php';
 $themeSettings = (new Tomos\ThemeSettings($rootDir))->settings();
@@ -96,13 +97,62 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         [$newConfig, $updateErrors] = Tomos\SiteSettingsConfigWriter::update($config, $_POST);
         if ($updateErrors !== []) {
             $errors = array_merge($errors, $updateErrors);
-        } elseif (!Tomos\ConfigWriter::write($configPath, $newConfig, $rootDir)) {
-            $errors[] = '設定を保存できませんでした。元の設定は維持されています。config.php または設置ディレクトリの書き込み権限を確認してください。';
         } else {
-            $config = $newConfig;
-            $form = formValues($config);
-            $messages[] = 'サイト設定を保存しました。';
-            $_SESSION['tomos_post_settings_token'] = bin2hex(random_bytes(32));
+            $currentMembers = is_array($config['members'] ?? null) ? $config['members'] : [];
+            $nextMembers = is_array($newConfig['members'] ?? null) ? $newConfig['members'] : [];
+            $currentVisibility = Tomos\MembersAccessPolicy::siteVisibility(isset($currentMembers['site_visibility']) ? (string) $currentMembers['site_visibility'] : null);
+            $nextVisibility = Tomos\MembersAccessPolicy::siteVisibility(isset($nextMembers['site_visibility']) ? (string) $nextMembers['site_visibility'] : null);
+            $requiresNarrowing = !Tomos\MembersAccessPolicy::isAllowedBySite($nextVisibility, $currentVisibility);
+            $preview = $requiresNarrowing
+                ? Tomos\MembersSiteVisibilityManager::preview($config, $nextVisibility)
+                : ['ok' => true, 'count' => 0, 'error' => ''];
+            if (empty($preview['ok'])) {
+                $errors[] = (string) ($preview['error'] ?? '対象記事を確認できませんでした。');
+            } elseif ($requiresNarrowing && (int) $preview['count'] > 0) {
+                $nonce = is_string($_SESSION['tomos_members_narrowing_nonce'] ?? null)
+                    ? (string) $_SESSION['tomos_members_narrowing_nonce']
+                    : '';
+                $postedNonce = is_string($_POST['members_narrowing_confirmation'] ?? null)
+                    ? (string) $_POST['members_narrowing_confirmation']
+                    : '';
+                $expectedCount = (int) ($_SESSION['tomos_members_narrowing_count'] ?? -1);
+                $expectedTarget = (string) ($_SESSION['tomos_members_narrowing_target'] ?? '');
+                if ($nonce === '' || $postedNonce === '' || !hash_equals($nonce, $postedNonce)
+                    || $expectedCount !== (int) $preview['count'] || $expectedTarget !== $nextVisibility
+                ) {
+                    $_SESSION['tomos_members_narrowing_nonce'] = bin2hex(random_bytes(32));
+                    $_SESSION['tomos_members_narrowing_count'] = (int) $preview['count'];
+                    $_SESSION['tomos_members_narrowing_target'] = $nextVisibility;
+                    $narrowingPreview = [
+                        'count' => (int) $preview['count'],
+                        'target' => $nextVisibility,
+                        'nonce' => (string) $_SESSION['tomos_members_narrowing_nonce'],
+                    ];
+                    $form = submittedFormValues($_POST);
+                } else {
+                    $narrowed = Tomos\MembersSiteVisibilityManager::narrow($config, $nextVisibility, (int) $preview['count']);
+                    if (empty($narrowed['ok'])) {
+                        $errors[] = (string) ($narrowed['error'] ?? '記事の一括変更に失敗しました。');
+                    } elseif (!Tomos\ConfigWriter::write($configPath, $newConfig, $rootDir)) {
+                        $errors[] = '記事は安全側に一括変更しましたが、サイト設定を保存できませんでした。サイト設定からもう一度保存してください。';
+                        unset($_SESSION['tomos_members_narrowing_nonce'], $_SESSION['tomos_members_narrowing_count'], $_SESSION['tomos_members_narrowing_target']);
+                    } else {
+                        unset($_SESSION['tomos_members_narrowing_nonce'], $_SESSION['tomos_members_narrowing_count'], $_SESSION['tomos_members_narrowing_target']);
+                        $config = $newConfig;
+                        $form = formValues($config);
+                        $messages[] = 'サイト設定を保存し、' . (int) $narrowed['count'] . '件の記事を一括変更しました。';
+                        $_SESSION['tomos_post_settings_token'] = bin2hex(random_bytes(32));
+                    }
+                }
+            } elseif (!Tomos\ConfigWriter::write($configPath, $newConfig, $rootDir)) {
+                $errors[] = '設定を保存できませんでした。元の設定は維持されています。config.php または設置ディレクトリの書き込み権限を確認してください。';
+            } else {
+                unset($_SESSION['tomos_members_narrowing_nonce'], $_SESSION['tomos_members_narrowing_count'], $_SESSION['tomos_members_narrowing_target']);
+                $config = $newConfig;
+                $form = formValues($config);
+                $messages[] = 'サイト設定を保存しました。';
+                $_SESSION['tomos_post_settings_token'] = bin2hex(random_bytes(32));
+            }
         }
     }
 }
@@ -114,11 +164,13 @@ renderSettingsPage(
     $messages,
     (string) $_SESSION['tomos_post_settings_token'],
     $navigationSettings,
-    $navigationAutoItems
+    $navigationAutoItems,
+    is_array($narrowingPreview) ? $narrowingPreview : []
 );
 
 function formValues(array $config): array
 {
+    $members = is_array($config['members'] ?? null) ? $config['members'] : [];
     return [
         'site_name' => (string) ($config['site']['name'] ?? ''),
         'site_description' => (string) ($config['site']['description'] ?? ''),
@@ -128,6 +180,8 @@ function formValues(array $config): array
         'feature_rss' => !empty($config['features']['rss']),
         'rss_path_prefix' => (string) ($config['feed']['path_prefix'] ?? ''),
         'feature_sitemap' => !empty($config['features']['sitemap']),
+        'members_site_visibility' => Tomos\MembersAccessPolicy::siteVisibility(is_string($members['site_visibility'] ?? null) ? $members['site_visibility'] : null),
+        'members_owner_did' => is_string($members['owner_did'] ?? null) ? $members['owner_did'] : '',
     ];
 }
 
@@ -142,10 +196,12 @@ function submittedFormValues(array $input): array
         'feature_rss' => isset($input['feature_rss']) && $input['feature_rss'] === '1',
         'rss_path_prefix' => is_string($input['rss_path_prefix'] ?? null) ? $input['rss_path_prefix'] : '',
         'feature_sitemap' => isset($input['feature_sitemap']) && $input['feature_sitemap'] === '1',
+        'members_site_visibility' => is_string($input['members_site_visibility'] ?? null) ? $input['members_site_visibility'] : 'public',
+        'members_owner_did' => is_string($input['members_owner_did'] ?? null) ? $input['members_owner_did'] : '',
     ];
 }
 
-function renderSettingsPage(array $config, array $form, array $errors, array $messages, string $token, array $navigationSettings, array $navigationAutoItems): void
+function renderSettingsPage(array $config, array $form, array $errors, array $messages, string $token, array $navigationSettings, array $navigationAutoItems, array $narrowingPreview = []): void
 {
     $publicBasePath = (string) (($config['site']['public_base_path'] ?? '') ?: ($config['site']['base_path'] ?? ''));
     $postSettingsUrl = Tomos\Security::publicUrl('/post/?section=settings', $publicBasePath);
@@ -215,6 +271,18 @@ label{display:block;font-weight:700;margin:1rem 0 0.35rem}input[type=text],input
     echo '<input id="timezone" type="text" name="timezone" value="' . e((string) $form['timezone']) . '" placeholder="Asia/Tokyo" autocomplete="off" spellcheck="false">';
     echo '<p class="hint">空欄で保存すると <code>Asia/Tokyo</code> を使用します。</p></section>';
 
+    echo '<section class="settings-section settings-members"><h2>公開範囲</h2>';
+    echo '<label for="members_site_visibility">サイト全体の公開範囲</label><select id="members_site_visibility" name="members_site_visibility">';
+    $memberVisibilityLabels = ['public' => '一般公開', 'followers' => 'フォロワー限定', 'mutual' => '相互フォロー限定'];
+    $memberVisibility = (string) ($form['members_site_visibility'] ?? 'public');
+    foreach ($memberVisibilityLabels as $value => $label) {
+        echo '<option value="' . e($value) . '"' . ($memberVisibility === $value ? ' selected' : '') . '>' . e($label) . '</option>';
+    }
+    echo '</select>';
+    echo '<label for="members_owner_did">判定対象のBluesky DID</label>';
+    echo '<input id="members_owner_did" type="text" name="members_owner_did" value="' . e((string) ($form['members_owner_did'] ?? '')) . '" placeholder="did:plc:..." autocomplete="off" spellcheck="false">';
+    echo '<p class="hint">限定記事の閲覧者がこのアカウントをフォローしているか判定します。範囲を狭めると、対象記事を確認してから一括変更します。</p></section>';
+
     echo '<section class="settings-section settings-delivery"><h2>' . tomosPostIcon('sitemap') . '<span>配信</span></h2>';
     echo '<label class="checkbox"><input type="checkbox" name="feature_rss" value="1"' . (!empty($form['feature_rss']) ? ' checked' : '') . '>RSSを有効にする</label>';
     echo '<label for="rss_path_prefix">RSS対象パス（任意）</label>';
@@ -222,7 +290,14 @@ label{display:block;font-weight:700;margin:1rem 0 0.35rem}input[type=text],input
     echo '<p class="hint">空欄ではすべての公開ページを対象にします。<code>/news</code> のように指定すると、そのパスより下のページだけを含めます。</p>';
     echo '<label class="checkbox"><input type="checkbox" name="feature_sitemap" value="1"' . (!empty($form['feature_sitemap']) ? ' checked' : '') . '>' . tomosPostIcon('sitemap') . '<span>Sitemapを有効にする</span></label></section>';
 
-    echo '<div class="actions"><button type="submit">設定を保存する</button></div>';
+    if ($narrowingPreview !== []) {
+        $targetLabel = $memberVisibilityLabels[(string) ($narrowingPreview['target'] ?? '')] ?? '限定公開';
+        echo '<div class="success"><strong>公開範囲を狭めます。</strong><p>対象記事 ' . (int) ($narrowingPreview['count'] ?? 0) . ' 件を「' . e($targetLabel) . '」以上にまとめて変更します。既に狭い記事はそのままです。</p>';
+        echo '<p>一般公開済みの内容は第三者に保存・検索キャッシュされている可能性があり、回収できません。</p>';
+        echo '<div class="actions"><button type="submit" name="members_narrowing_confirmation" value="' . e((string) ($narrowingPreview['nonce'] ?? '')) . '">対象記事を確認して一括変更する</button></div></div>';
+    } else {
+        echo '<div class="actions"><button type="submit">設定を保存する</button></div>';
+    }
     echo '</form>';
     echo tomosPostReturnLink($postSettingsUrl);
     echo '</div>';
