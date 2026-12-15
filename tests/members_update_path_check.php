@@ -15,7 +15,7 @@ function membersUpdatePathCheck(bool $condition, string $message): void
 }
 
 $service = new UpdateService(sys_get_temp_dir());
-$method = new ReflectionMethod(UpdateService::class, 'isAllowedUpdatePath');
+$method = new ReflectionMethod(UpdateService::class, 'isAllowedTarget');
 $method->setAccessible(true);
 $membersEndpoints = [
     'members/oauth-client-metadata.json.php',
