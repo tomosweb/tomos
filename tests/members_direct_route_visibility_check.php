@@ -3,11 +3,11 @@
 declare(strict_types=1);
 
 spl_autoload_register(static function (string $class): void {
-    $prefix = 'Tomos\\\\';
+    $prefix = 'Tomos\\';
     if (strpos($class, $prefix) !== 0) {
         return;
     }
-    $file = dirname(__DIR__) . '/core/' . str_replace('\\\\', '/', substr($class, strlen($prefix))) . '.php';
+    $file = dirname(__DIR__) . '/core/' . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php';
     if (is_file($file)) {
         require_once $file;
     }
@@ -29,16 +29,16 @@ if (!mkdir($contentDir, 0775, true)) {
 try {
     file_put_contents(
         $contentDir . DIRECTORY_SEPARATOR . 'limited.md',
-        "---\\ntitle: Limited fixture\\nvisibility: followers\\n---\\nRestricted fixture body.\\n"
+        "---\ntitle: Limited fixture\nvisibility: followers\n---\nRestricted fixture body.\n"
     );
     file_put_contents(
         $contentDir . DIRECTORY_SEPARATOR . 'public.md',
-        "---\\ntitle: Public fixture\\nvisibility: public\\n---\\nPublic fixture body.\\n"
+        "---\ntitle: Public fixture\nvisibility: public\n---\nPublic fixture body.\n"
     );
 
-    $repository = new Tomos\\PageRepository($contentDir);
-    $router = new Tomos\\Router('');
-    $gate = new Tomos\\MembersAccessGate([]);
+    $repository = new Tomos\PageRepository($contentDir);
+    $router = new Tomos\Router('');
+    $gate = new Tomos\MembersAccessGate([]);
 
     $limitedResult = $repository->findByRoute($router->resolve('/limited'));
     membersDirectRouteVisibilityCheck($limitedResult->status === 'ok' && $limitedResult->page !== null, 'direct page lookup must find the limited article');
@@ -60,4 +60,4 @@ try {
     rmdir($root);
 }
 
-echo "members_direct_route_visibility_check: OK\\n";
+echo "members_direct_route_visibility_check: OK\n";
