@@ -176,4 +176,739 @@ final class App
             $performance->set('wiki_link_parse', 'skipped');
         }
 
-        echo $this->renderPage($renderer,#n}ß‹h‘éì¶»§q«^vVEW&ÂÒGF†—2Óææ÷&ÖÆ—¦T–çFW&æÅW&Â‚F–çFW&æÅW&Â“°¢Fæ÷&ÖÆ—¦VD7W'&VçBÒGF†—2Óææ÷&ÖÆ—¦T–çFW&æÅW&Â‚F7W'&VçEW&Â“°¢F7F—fRÒFW†7DöæÇ¢òFæ÷&ÖÆ—¦VD7W'&VçBÓÓÒFæ÷&ÖÆ—¦VEW&À¢¢Fæ÷&ÖÆ—¦VD7W'&VçBÓÓÒFæ÷&ÖÆ—¦VEW&ÂÇÂ7G'÷2‚Fæ÷&ÖÆ—¦VD7W'&VçBÂ'G&–Ò‚Fæ÷&ÖÆ—¦VEW&ÂÂròr’âròr’ÓÓÒ° ¢&WGW&â°¢vÆ&VÂrÓâFÆ&VÂÀ¢wW&ÂrÓâ6V7W&—G“£§V&Æ–5W&Â‚Fæ÷&ÖÆ—¦VEW&ÂÂGF†—2ÓçV&Æ–4&6UF‚’À¢wF‚rÓâFæ÷&ÖÆ—¦VEW&ÂÀ¢wG—RrÓâGG—RÀ¢v7F—fRrÓâF7F—fRÀ¢w6ÇVrrÓâG6ÇVrÀ¢v—5÷6V7F–öârÓâF—56V7F–öâÀ¢Ó°¢Ð ¢&—fFRgVæ7F–öâf—'7DÆWfVÄföÆFW'2†'&’GvW2“¢'&¢°¢FföÆFW'2ÒµÓ°¢f÷&V6‚‚GF†—2ÓçV&Æ–5vW2‚GvW2’2GvR’°¢GF‚Ò‡7G&–ær’‚GvU²wF‚uÒóòrr“°¢–b‚GF‚ÓÓÒrrÇÂ7G'÷2‚GF‚Âròr’ÓÓÒfÇ6R’°¢6öçF–çVS°¢Ð ¢FföÆFW"Ò‡7G&–ær’W‡ÆöFR‚ròrÂGF‚•³Ó°¢–b‚FföÆFW"ÓÒrr’°¢FföÆFW'5²FföÆFW%ÒÒG'VS°¢Ð¢Ð ¢FföÆFW'2Ò'&•öÖ‚w7G'fÂrÂ'&•ö¶W—2‚FföÆFW'2’“°¢6÷'B‚FföÆFW'2Â4õ%EôäEU$Â“°¢&WGW&âFföÆFW'3°¢Ð ¢&—fFRgVæ7F–öâÆ–Ö—FVDföÆFW%vW2†'&’FföÆFW%vW2Â7G&–ærF7W'&VçEW&Â“¢'&¢°¢FÆ–Ö—BÒ6VÆc£¤äeôdôÄDU%õtUôÄ”Ô•C°¢f÷&V6‚‚FföÆFW%vW22GvR’°¢GF‚ÒG&–Ò‡7G%÷&WÆ6R‚uÅÂrÂròrÂ‡7G&–ær’‚GvU²wF‚uÒóòrr’’Âròr“°¢–b‡7V'7G"‚GF‚ÂÓ’’ÓÓÒrö–æFW‚æÖBr’°¢FÆ–Ö—B²³°¢'&V³°¢Ð¢Ð ¢–b†6÷VçB‚FföÆFW%vW2’ÃÒFÆ–Ö—B’°¢&WGW&âFföÆFW%vW3°¢Ð ¢FÆ–Ö—FVBÒ'&•÷6Æ–6R‚FföÆFW%vW2ÂÂFÆ–Ö—B“°¢f÷&V6‚‚FföÆFW%vW22GvR’°¢GvUW&ÂÒGF†—2Óææ÷&ÖÆ—¦T–çFW&æÅW&Â‚‡7G&–ær’‚GvU²wW&ÂuÒóòròr’“°¢–b‚GvUW&ÂÓÒF7W'&VçEW&Â’°¢6öçF–çVS°¢Ð ¢f÷&V6‚‚FÆ–Ö—FVB2Gf—6–&ÆUvR’°¢–b‚GF†—2Óææ÷&ÖÆ—¦T–çFW&æÅW&Â‚‡7G&–ær’‚Gf—6–&ÆUvU²wW&ÂuÒóòròr’’ÓÓÒF7W'&VçEW&Â’°¢&WGW&âFÆ–Ö—FVC°¢Ð¢Ð ¢'&•÷÷‚FÆ–Ö—FVB“°¢FÆ–Ö—FVEµÒÒGvS°¢'&V³°¢Ð ¢&WGW&âFÆ–Ö—FVC°¢Ð ¢&—fFRgVæ7F–öâ—47W'&VçE6V7F–öâ‡7G&–ærF7W'&VçEW&ÂÂ7G&–ærFföÆFW"“¢&ööÀ¢°¢Fæ÷&ÖÆ—¦VD7W'&VçBÒGF†—2Óææ÷&ÖÆ—¦T–çFW&æÅW&Â‚F7W'&VçEW&Â“°¢G6V7F–öåW&ÂÒròrâ&wW&ÆVæ6öFR‚FföÆFW"’âròs° ¢&WGW&âFæ÷&ÖÆ—¦VD7W'&VçBÓÓÒG6V7F–öåW&ÂÇÂ7G'÷2‚Fæ÷&ÖÆ—¦VD7W'&VçBÂG6V7F–öåW&Â’ÓÓÒ°¢Ð ¢&—fFRgVæ7F–öâvTÆ—7D—FVÒ†'&’GvRÂ7G&–ærF7W'&VçEW&ÂÂ÷7G&–ærFÆ&VÄ÷fW'&–FRÒçVÆÂ“¢7G&–æp¢°¢F–çFW&æÅW&ÂÒGF†—2Óææ÷&ÖÆ—¦T–çFW&æÅW&Â‚‡7G&–ær’‚GvU²wW&ÂuÒóòròr’“°¢F‡&VbÒ6V7W&—G“£§V&Æ–5W&Â‚F–çFW&æÅW&ÂÂGF†—2ÓçV&Æ–4&6UF‚“°¢GF—FÆRÒFÆ&VÄ÷fW'&–FRÓÒçVÆÂòFÆ&VÄ÷fW'&–FR¢GF†—2ÓçvUF—FÆR‚GvR“°¢FFFRÒG&–Ò‚‡7G&–ær’‚GvU²vFFRuÒóòrr’“°¢F7F—fRÒF7W'&VçEW&ÂÓÒrrbbGF†—2Óææ÷&ÖÆ—¦T–çFW&æÅW&Â‚F7W'&VçEW&Â’ÓÓÒF–çFW&æÅW&Ã°¢FGG&–'WFW2ÒF7F—fRòr6Æ73Ò&—2Ö7F—fR"&–Ö7W'&VçCÒ'vR"r¢rs°¢F—FVÔGG&–'WFW2ÒFFFRÓÒrròrFF×V&Æ—6†VBÖFFSÒ"râGF†—2ÓæW66R‚FFFR’âr"r¢rs° ¢&WGW&âsÆÆ’râF—FVÔGG&–'WFW2âsãÆ‡&VcÒ"râGF†—2ÓæW66R‚F‡&Vb’âr"râFGG&–'WFW2âsârâGF†—2ÓæW66R‚GF—FÆR’âsÂöãÂöÆ“âs°¢Ð ¢&—fFRgVæ7F–öâföÆFW$–æFW…vR†'&’GvW2Â7G&–ærFföÆFW"“¢ö'&¢°¢f÷&V6‚‚GvW22GvR’°¢–b‚GF†—2Óæ—4föÆFW$–æFW…vR‚GvRÂFföÆFW"’’°¢&WGW&âGvS°¢Ð¢Ð ¢&WGW&âçVÆÃ°¢Ð ¢&—fFRgVæ7F–öâföÆFW$†5V&Æ–5vW2†'&’GvW2Â7G&–ærFföÆFW"“¢&ööÀ¢°¢–b‚FföÆFW"ÓÓÒrr’°¢&WGW&âfÇ6S°¢Ð ¢G&Vf—‚ÒFföÆFW"âròs°¢f÷&V6‚‚GF†—2ÓçV&Æ–5vW2‚GvW2’2GvR’°¢GF‚Ò‡7G&–ær’‚GvU²wF‚uÒóòrr“°¢G&VÆF—fRÒ7G'÷2‚GF‚ÂG&Vf—‚’ÓÓÒò7V'7G"‚GF‚Â7G&ÆVâ‚G&Vf—‚’’¢rs°¢–b‚GF‚ÓÒG&Vf—‚âv–æFW‚æÖBrbbG&VÆF—fRÓÒrrbb7G'÷2‚G&VÆF—fRÂròr’ÓÓÒfÇ6R’°¢&WGW&âG'VS°¢Ð¢Ð ¢&WGW&âfÇ6S°¢Ð ¢&—fFRgVæ7F–öâ—4föÆFW$–æFW…vR†'&’GvRÂ7G&–ærFföÆFW"“¢&ööÀ¢°¢&WGW&â‡7G&–ær’‚GvU²wF‚uÒóòrr’ÓÓÒFföÆFW"ârö–æFW‚æÖBs°¢Ð ¢&—fFRgVæ7F–öâföÆFW$6öçF–ç47W'&VçEvR†'&’GvW2Â7G&–ærF7W'&VçEW&Â“¢&ööÀ¢°¢f÷&V6‚‚GvW22GvR’°¢F–çFW&æÅW&ÂÒGF†—2Óææ÷&ÖÆ—¦T–çFW&æÅW&Â‚‡7G&–ær’‚GvU²wW&ÂuÒóòròr’“°¢–b‚F–çFW&æÅW&ÂÓÓÒF7W'&VçEW&Â’°¢&WGW&âG'VS°¢Ð¢Ð ¢&WGW&âfÇ6S°¢Ð ¢&—fFRgVæ7F–öâvUF—FÆR†'&’GvR“¢7G&–æp¢°¢GF—FÆRÒG&–Ò‚‡7G&–ær’‚GvU²wF—FÆRuÒóòrr’“°¢–b‚GF—FÆRÓÒrr’°¢&WGW&âGF—FÆS°¢Ð ¢GF‚Ò‡7G&–ær’‚GvU²wF‚uÒóòrr“°¢–b‚GF‚ÓÓÒrr’°¢&WGW&âuVçF—FÆVBs°¢Ð ¢&WGW&â&6VæÖR‚GF‚ÂræÖBr“°¢Ð ¢&—fFRgVæ7F–öâ'&VF7'VÖ$Æ&VÂƒö'&’GvRÂ7G&–ærFfÆÆ&6²“¢7G&–æp¢°¢–b‚GvRÓÓÒçVÆÂ’°¢&WGW&âFfÆÆ&6³°¢Ð ¢GF—FÆRÒG&–Ò‚‡7G&–ær’‚GvU²wF—FÆRuÒóòrr’“°¢&WGW&âGF—FÆRÓÒrròGF—FÆR¢FfÆÆ&6³°¢Ð ¢&—fFRgVæ7F–öâV&Æ–5vW2†'&’GvW2“¢'&¢°¢&WGW&â'&•÷fÇVW2†'&•öf–ÇFW"‚GvW2ÂgVæ7F–öâ‚GvR“¢&ööÂ°¢&WGW&â—5ö'&’‚GvR’bbV×G’‚GvU²vG&gBuÒ“°¢Ò’“°¢Ð ¢&—fFRgVæ7F–öâ6ö×&UvW2†'&’FÂ'&’F"“¢–ç@¢°¢GF„Ò‡7G&–ær’‚F²wF‚uÒóòrr“°¢GF„"Ò‡7G&–ær’‚F%²wF‚uÒóòrr“°¢F–æFW„ÒGF†—2Óæ—4–æFW…F‚‚GF„“°¢F–æFW„"ÒGF†—2Óæ—4–æFW…F‚‚GF„"“° ¢–b‚F–æFW„ÓÒF–æFW„"’°¢&WGW&âF–æFW„òÓ¢°¢Ð ¢&WGW&âvU6÷'FW#£¦6ö×&R‚FÂF"“°¢Ð ¢&—fFRgVæ7F–öâ—4–æFW…F‚‡7G&–ærGF‚“¢&ööÀ¢°¢&WGW&âGF‚ÓÓÒv–æFW‚æÖBrÇÂ7V'7G"‚GF‚ÂÓ’’ÓÓÒrö–æFW‚æÖBs°¢Ð ¢&—fFRgVæ7F–öâvTFFR†'&’GvR“¢÷7G&–æp¢°¢FFFRÒG&–Ò‚‡7G&–ær’‚GvU²vFFRuÒóòrr’“°¢–b‡&VuöÖF6‚‚rõåÆG³GÒÕÆG³'ÒÕÆG³'ÒòrÂFFFR’ÓÓÒ’°¢&WGW&â7V'7G"‚FFFRÂÂ“°¢Ð ¢GF‚Ò‡7G&–ær’‚GvU²wF‚uÒóòrr“°¢F&6VæÖRÒ&6VæÖR‚GF‚ÂræÖBr“°¢–b‡&VuöÖF6‚‚rõåÆG³GÒÕÆG³'ÒÕÆG³'ÒBòrÂF&6VæÖR’ÓÓÒ’°¢&WGW&âF&6VæÖS°¢Ð ¢&WGW&âçVÆÃ°¢Ð ¢&—fFRgVæ7F–öâæ÷&ÖÆ—¦T–çFW&æÅW&Â‡7G&–ærGW&Â“¢7G&–æp¢°¢GW&ÂÒG&–Ò‚GW&Â“°¢–b‚GW&ÂÓÓÒrr’°¢&WGW&âròs°¢Ð ¢GW&ÂÒ'6U÷W&Â‚GW&ÂÂ…õU$ÅõD‚“°¢GW&ÂÒ—5÷7G&–ær‚GW&Â’òGW&Â¢ròs°¢GW&ÂÒ&Vu÷&WÆ6R‚r2ò²2rÂròrÂGW&Â’óòròs° ¢–b‚GW&Å³ÒÓÒròr’°¢GW&ÂÒròrâGW&Ã°¢Ð ¢–b‚GW&ÂÓÒròrbb7V'7G"‚GW&ÂÂÓ’ÓÓÒròrbb7V'7G%ö6÷VçB‚GW&ÂÂròr’â’°¢&WGW&âGW&Ã°¢Ð ¢&WGW&âGW&Ã°¢Ð ¢&—fFRgVæ7F–öâæf–vF–öä¶W’‡7G&–ærGF‚“¢7G&–æp¢°¢GF‚ÒGF†—2Óææ÷&ÖÆ—¦T–çFW&æÅW&Â‚GF‚“°¢&WGW&âGF‚ÓÓÒròròròr¢'G&–Ò‚GF‚Âròr“°¢Ð ¢&—fFRgVæ7F–öâW66R‡7G&–ærGfÇVR“¢7G&–æp¢°¢&WGW&â‡FÖÇ7V6–Æ6†'2‚GfÇVRÂTåEõTõDU2ÂTåEõ5T%5D•EUDRÂuUDbÓ‚r“°¢Ð§Ð
+        echo $this->renderPage($renderer, $navigation, $pages, [
+            'title' => $page['title'],
+            'description' => SeoMetadata::description($page, $this->config['site']),
+            'url' => Security::publicUrl($page['url'], $publicBasePath),
+            'page_type' => $page['page_type'] ?? 'markdown_page',
+            'title_explicit' => $page['title_explicit'] ?? false,
+            'date' => $page['date'],
+            'published' => $page['published'] ?? '',
+            'updated' => $page['updated'],
+            'image' => $page['image'] ?? '',
+            'excerpt' => $page['excerpt'] ?? '',
+            'tags' => $page['tags'],
+            'language' => $page['language'] ?? null,
+            'tags_html' => $this->pageTagsHtml(is_array($page['tags']) ? $page['tags'] : [], $publicBasePath),
+            'content' => $contentHtml,
+            'toc' => $contentToc,
+            'related_items' => $relatedItems,
+            'path' => $page['path'],
+            'folder_path' => $page['folder_path'] ?? '',
+            'folder_page_number' => $this->positivePageNumber($requestUri),
+            'internal_url' => $page['url'],
+            'breadcrumbs' => $navigation->breadcrumbs($pages, $page['url']),
+        ]);
+        $performance->lap('theme_render');
+        } finally {
+            $performance->finish($requestUri);
+        }
+    }
+
+    /**
+     * @return array{html: string, toc: string, related_items: array<int, array{title: string, url: string}>}
+     */
+    private function renderMarkdownContent(
+        array $page,
+        MarkdownParser $markdownParser,
+        array $pages,
+        string $publicBasePath,
+        HtmlCache $htmlCache,
+        PerformanceLogger $performance
+    ): array {
+        $sourcePath = (string) ($page['path'] ?? '');
+        $sourceFile = (string) ($page['file'] ?? '');
+        $cachedContent = $htmlCache->readWithToc($sourcePath, $sourceFile);
+        if ($cachedContent !== null) {
+            $performance->set('html_cache', 'hit');
+            $performance->set('markdown_render', 'skipped');
+            $performance->set('wiki_link_parse', 'skipped');
+            $performance->lap('html_cache_check');
+            $cachedContent['related_items'] = $this->relatedItemsFromHtml(
+                $cachedContent['html'],
+                (string) ($page['url'] ?? ''),
+                $pages,
+                $publicBasePath
+            );
+            return $cachedContent;
+        }
+        $performance->set('html_cache', 'miss');
+        $performance->lap('html_cache_check');
+
+        $wikiLinkParser = new WikiLinkParser($pages, $publicBasePath, $this->loadLinkAliases());
+        $performance->increment('link_aliases_load');
+        $imageEmbedParser = new ImageEmbedParser((string) $this->config['paths']['content_dir'], $publicBasePath);
+        $contentRaw = $this->contentWithoutDuplicateTitleHeading((string) $page['content_raw'], (string) $page['title']);
+        $contentRaw = $imageEmbedParser->replace($contentRaw, $sourcePath !== '' ? $sourcePath : 'index.md');
+        $contentRaw = $wikiLinkParser->replace($contentRaw);
+        $performance->set('wiki_link_parse', 'run');
+        $rendered = $markdownParser->toHtmlWithToc($contentRaw);
+        $performance->set('markdown_render', 'run');
+        $contentHtml = $wikiLinkParser->restore($rendered['html']);
+        $contentHtml = $imageEmbedParser->restore($contentHtml);
+        $relatedItems = $this->relatedItemsFromHtml($contentHtml, (string) ($page['url'] ?? ''), $pages, $publicBasePath);
+
+        $htmlCache->write($sourcePath, $sourceFile, $contentHtml, $rendered['toc']);
+
+        return ['html' => $contentHtml, 'toc' => $rendered['toc'], 'related_items' => $relatedItems];
+    }
+
+    private function loadPages(MetadataIndex $metadataIndex, PerformanceLogger $performance): array
+    {
+        try {
+            $features = is_array($this->config['features'] ?? null) ? $this->config['features'] : [];
+            $metadataCacheEnabled = !array_key_exists('metadata_cache', $features) || !empty($features['metadata_cache']);
+            if (!$metadataCacheEnabled) {
+                $performance->set('metadata_index', 'build_uncached');
+                return $metadataIndex->build();
+            }
+
+            $pages = $metadataIndex->loadFresh();
+            if ($pages === null) {
+                $performance->set('metadata_index', 'rebuild');
+                return $metadataIndex->rebuild();
+            }
+
+            $performance->set('metadata_index', 'load');
+            $performance->increment('pages_json_load');
+            return $pages;
+        } catch (\Throwable $exception) {
+            try {
+                $performance->set('metadata_index', 'build_fallback');
+                return $metadataIndex->build();
+            } catch (\Throwable $fallbackException) {
+                return [];
+            }
+        }
+    }
+
+    private function loadLinkAliases(): array
+    {
+        try {
+            $index = new LinkAliasIndex((string) $this->config['paths']['cache_dir']);
+            return $index->load();
+        } catch (\Throwable $exception) {
+            return [
+                'aliases' => [],
+                'conflicts' => [],
+            ];
+        }
+    }
+
+    private function findIndexedPageForRoute(array $pages, Route $route): ?array
+    {
+        if (!$route->isValid) {
+            return null;
+        }
+
+        foreach ($pages as $page) {
+            if (!is_array($page) || !empty($page['draft'])) {
+                continue;
+            }
+
+            if ($this->normalizeInternalUrl((string) ($page['url'] ?? '/')) === $this->normalizeInternalUrl($route->urlPath)) {
+                return $page;
+            }
+        }
+
+        return null;
+    }
+
+    private function sourceFileForIndexedPage(array $page): string
+    {
+        $path = (string) ($page['path'] ?? '');
+        if ($path === '' || !Security::isSafeRelativePath($path) || !Security::hasAllowedExtension($path, ['md'])) {
+            return '';
+        }
+
+        return rtrim((string) $this->config['paths']['content_dir'], DIRECTORY_SEPARATOR)
+            . DIRECTORY_SEPARATOR
+            . str_replace('/', DIRECTORY_SEPARATOR, $path);
+    }
+
+    private function pageTagsHtml(array $tags, string $publicBasePath): string
+    {
+        $clean = [];
+        foreach ($tags as $tag) {
+            $tag = trim((string) $tag);
+            if ($tag !== '') {
+                $clean[$tag] = $tag;
+            }
+        }
+
+        if ($clean === []) {
+            return '';
+        }
+
+        $html = '<footer class="page-tags" aria-label="' . htmlspecialchars(PublicText::text((string) ($this->config['site']['language'] ?? 'ja'), 'tag'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '">';
+        foreach (array_values($clean) as $tag) {
+            $slug = str_replace('.', '%2E', rawurlencode($tag));
+            $href = rtrim(Security::publicUrl('/tags/', $publicBasePath), '/') . '/' . $slug;
+            $html .= '<a href="' . $this->escape($href) . '" class="tag-link">' . $this->escape($tag) . '</a>';
+        }
+        $html .= '</footer>';
+
+        return $html;
+    }
+
+    private function createPageRepository(FrontMatterParser $frontMatterParser): ?PageRepository
+    {
+        try {
+            return new PageRepository((string) $this->config['paths']['content_dir'], $frontMatterParser);
+        } catch (\Throwable $exception) {
+            return null;
+        }
+    }
+
+    private function createMetadataIndex(FrontMatterParser $frontMatterParser): ?MetadataIndex
+    {
+        try {
+            return new MetadataIndex(
+                (string) $this->config['paths']['content_dir'],
+                (string) $this->config['paths']['cache_dir'],
+                $frontMatterParser,
+                (bool) ($this->config['metadata']['include_drafts'] ?? false),
+                (string) ($this->config['site']['language'] ?? 'ja')
+            );
+        } catch (\Throwable $exception) {
+            return null;
+        }
+    }
+
+    private function themeSettings(): ThemeSettings
+    {
+        if ($this->themeSettings === null) {
+            $themesDir = rtrim((string) ($this->config['paths']['theme_dir'] ?? ''), DIRECTORY_SEPARATOR);
+            $this->themeSettings = new ThemeSettings(dirname($themesDir));
+        }
+
+        return $this->themeSettings;
+    }
+
+    private function contentWithoutDuplicateTitleHeading(string $markdown, string $title): string
+    {
+        $title = trim($title);
+        if ($title === '') {
+            return $markdown;
+        }
+
+        $normalizedMarkdown = str_replace(["\r\n", "\r"], "\n", $markdown);
+        if (preg_match('/\A([ \t\n]*)#\s+([^\n]+)[ \t]*(?:\n|$)/u', $normalizedMarkdown, $matches) !== 1) {
+            return $normalizedMarkdown;
+        }
+
+        if (trim($matches[2]) !== $title) {
+            return $normalizedMarkdown;
+        }
+
+        return ltrim(substr($normalizedMarkdown, strlen($matches[0])), "\n");
+    }
+
+    private function renderNotFoundPage(
+        TemplateRenderer $renderer,
+        MarkdownParser $markdownParser,
+        NavigationBuilder $navigation,
+        array $pages,
+        string $currentUrl
+    ): string {
+        $language = (string) ($this->config['site']['language'] ?? 'ja');
+        $title = PublicText::text($language, 'not_found');
+        $description = PublicText::text($language, 'not_found_description');
+        $homeLink = strtolower(explode('-', LanguageTag::fallback($language))[0]) === 'ja' ? '[ãƒˆãƒƒãƒ—ãƒšãƒ¼ã‚¸ã¸æˆ»ã‚‹](/)' : '[Return to the home page](/)';
+        $content = $markdownParser->toHtml($description . "\n\n" . $homeLink);
+
+        return $this->renderPage($renderer, $navigation, $pages, [
+            'title' => $title,
+            'description' => $description,
+            'url' => '',
+            'page_type' => 'website',
+            'title_explicit' => true,
+            'date' => '',
+            'published' => '',
+            'updated' => '',
+            'image' => '',
+            'excerpt' => $description,
+            'tags' => [],
+            'tags_html' => '',
+            'content' => $content,
+            'internal_url' => $currentUrl,
+            'status' => 404,
+            'is_not_found' => true,
+            'breadcrumbs' => $navigation->notFoundBreadcrumbs($title),
+            'track_page' => false,
+        ]);
+    }
+
+    private function renderTagsPage(
+        TemplateRenderer $renderer,
+        NavigationBuilder $navigation,
+        TagIndex $tagIndex,
+        array $pages,
+        string $urlPath,
+        string $publicBasePath
+    ): string {
+        if ($urlPath === '/tags' || $urlPath === '/tags/') {
+            return $this->renderPage($renderer, $navigation, $pages, [
+                'title' => PublicText::text((string) ($this->config['site']['language'] ?? 'ja'), 'tags'),
+                'description' => PublicText::text((string) ($this->config['site']['language'] ?? 'ja'), 'tags_description'),
+                'url' => Security::publicUrl('/tags/', $publicBasePath),
+                'page_type' => 'website',
+                'title_explicit' => true,
+                'date' => '',
+                'published' => '',
+                'updated' => '',
+                'image' => '',
+                'excerpt' => PublicText::text((string) ($this->config['site']['language'] ?? 'ja'), 'tags_description'),
+                'tags' => [],
+                'tags_html' => '',
+                'content' => $tagIndex->indexHtml(),
+                'internal_url' => '/tags/',
+                'breadcrumbs' => $tagIndex->breadcrumbs(),
+            ]);
+        }
+
+        $slug = substr($urlPath, strlen('/tags/'));
+        $tag = $tagIndex->resolveTag($slug);
+        if ($tag === null) {
+            http_response_code(404);
+            return $this->renderPage($renderer, $navigation, $pages, [
+                'title' => PublicText::text((string) ($this->config['site']['language'] ?? 'ja'), 'tag_not_found'),
+                'description' => PublicText::text((string) ($this->config['site']['language'] ?? 'ja'), 'tag_page_empty'),
+                'url' => '',
+                'page_type' => 'website',
+                'title_explicit' => true,
+                'date' => '',
+                'published' => '',
+                'updated' => '',
+                'image' => '',
+                'excerpt' => PublicText::text((string) ($this->config['site']['language'] ?? 'ja'), 'tag_page_empty'),
+                'tags' => [],
+                'tags_html' => '',
+                'content' => '<p>' . htmlspecialchars(PublicText::text((string) ($this->config['site']['language'] ?? 'ja'), 'tag_page_empty'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</p>',
+                'internal_url' => $urlPath,
+                'is_not_found' => true,
+                'breadcrumbs' => $navigation->notFoundBreadcrumbs(PublicText::text((string) ($this->config['site']['language'] ?? 'ja'), 'tag_not_found')),
+                'track_page' => false,
+            ]);
+        }
+
+        return $this->renderPage($renderer, $navigation, $pages, [
+            'title' => PublicText::text((string) ($this->config['site']['language'] ?? 'ja'), 'tag') . ': ' . $tag,
+            'description' => PublicText::interpolate((string) ($this->config['site']['language'] ?? 'ja'), 'tag_description', ['tag' => $tag]),
+            'url' => $tagIndex->tagUrl($tag),
+            'page_type' => 'website',
+            'title_explicit' => true,
+            'date' => '',
+            'published' => '',
+            'updated' => '',
+            'image' => '',
+            'excerpt' => PublicText::interpolate((string) ($this->config['site']['language'] ?? 'ja'), 'tag_description', ['tag' => $tag]),
+            'tags' => [],
+            'tags_html' => '',
+            'content' => $tagIndex->tagPageHtml($tag),
+            'internal_url' => '/tags/' . rawurlencode($tag),
+            'breadcrumbs' => $tagIndex->breadcrumbs($tag),
+        ]);
+    }
+
+    private function renderSearchPage(
+        TemplateRenderer $renderer,
+        NavigationBuilder $navigation,
+        SearchIndex $searchIndex,
+        array $pages,
+        string $requestUri,
+        string $publicBasePath
+    ): string {
+        $query = $this->queryParam($requestUri, 'q');
+
+        return $this->renderPage($renderer, $navigation, $pages, [
+            'title' => PublicText::text((string) ($this->config['site']['language'] ?? 'ja'), 'search'),
+            'description' => PublicText::text((string) ($this->config['site']['language'] ?? 'ja'), 'search_description'),
+            'url' => Security::publicUrl('/search/', $publicBasePath),
+            'page_type' => 'website',
+            'title_explicit' => true,
+            'date' => '',
+            'published' => '',
+            'updated' => '',
+            'image' => '',
+            'excerpt' => PublicText::text((string) ($this->config['site']['language'] ?? 'ja'), 'search_description'),
+            'tags' => [],
+            'tags_html' => '',
+            'content' => $searchIndex->pageHtml($query),
+            'internal_url' => '/search/',
+            'breadcrumbs' => $searchIndex->breadcrumbs(),
+        ]);
+    }
+
+    private function renderAllPage(
+        TemplateRenderer $renderer,
+        NavigationBuilder $navigation,
+        array $pages,
+        string $publicBasePath
+    ): string {
+        return $this->renderPage($renderer, $navigation, $pages, [
+            'title' => PublicText::text((string) ($this->config['site']['language'] ?? 'ja'), 'all'),
+            'description' => PublicText::text((string) ($this->config['site']['language'] ?? 'ja'), 'all_description'),
+            'url' => Security::publicUrl('/all/', $publicBasePath),
+            'page_type' => 'website',
+            'title_explicit' => true,
+            'date' => '',
+            'published' => '',
+            'updated' => '',
+            'image' => '',
+            'excerpt' => PublicText::text((string) ($this->config['site']['language'] ?? 'ja'), 'all_description'),
+            'tags' => [],
+            'tags_html' => '',
+            'content' => $navigation->pageList($pages),
+            'toc' => '',
+            'related_items' => [],
+            'internal_url' => '/all/',
+            'breadcrumbs' => $navigation->breadcrumbs($pages, '/all/'),
+        ]);
+    }
+
+    private function renderPage(TemplateRenderer $renderer, NavigationBuilder $navigation, array $pages, array $page): string
+    {
+        $currentUrl = (string) ($page['internal_url'] ?? '');
+        $date = trim((string) ($page['date'] ?? ''));
+        $updated = trim((string) ($page['updated'] ?? ''));
+        $page['show_updated'] = $updated !== '' && $updated !== $date;
+        $page['meta_html'] = $this->pageMetaHtml($date, $updated, (string) ($page['language'] ?? $this->config['site']['language'] ?? 'ja'));
+        $folder = ($page['page_type'] ?? '') === 'virtual_folder_index'
+            ? trim((string) ($page['folder_path'] ?? ''), '/')
+            : $this->folderFromIndexPath((string) ($page['path'] ?? ''));
+        $folderPageNumber = (int) ($page['folder_page_number'] ?? 1);
+        $requiredVariables = $renderer->requiredVariablesForPage($page);
+        $page['folder_pages_html'] = $folder !== null && isset($requiredVariables['page.folder_pages_html'])
+            ? $navigation->folderPageList($pages, $folder, $folderPageNumber, 30)
+            : '';
+
+        $needsTree = isset($requiredVariables['nav.tree']) || isset($requiredVariables['nav.mobile_tree']);
+        $tree = $needsTree
+            ? $navigation->tree($pages, $currentUrl, false, !empty($this->config['features']['rss']))
+            : '';
+
+        $needsTagContext = isset($requiredVariables['tag.list']) || isset($requiredVariables['tag.items']);
+        $tagIndex = $needsTagContext ? new TagIndex($pages, $this->publicBasePath(), (string) ($page['language'] ?? $this->config['site']['language'] ?? 'ja')) : null;
+
+        return $renderer->renderPage($page + [
+            'toc' => '',
+            'tags_html' => '',
+            'related_items' => [],
+            'tag' => [
+                'list' => isset($requiredVariables['tag.list']) && $tagIndex !== null
+                    ? $tagIndex->indexHtml()
+                    : '',
+                'items' => isset($requiredVariables['tag.items']) && $tagIndex !== null
+                    ? $tagIndex->items()
+                    : [],
+            ],
+            'nav' => [
+                'tree' => isset($requiredVariables['nav.tree']) ? $tree : '',
+                'mobile_tree' => isset($requiredVariables['nav.mobile_tree']) ? $tree : '',
+                'sections' => isset($requiredVariables['nav.sections'])
+                    ? $navigation->sectionLinks($pages, $currentUrl)
+                    : '',
+                'primary_links' => isset($requiredVariables['nav.primary_links'])
+                    ? $navigation->primaryLinks($pages, $currentUrl, !empty($this->config['features']['rss']))
+                    : '',
+                'primary_items' => isset($requiredVariables['nav.primary_items'])
+                    ? $navigation->primaryItems($pages, $currentUrl, !empty($this->config['features']['rss']))
+                    : [],
+                'breadcrumbs' => $page['breadcrumbs'] ?? '',
+            ],
+            'list' => [
+                'pages' => $folder === null && isset($requiredVariables['list.pages'])
+                    ? $navigation->pageList($pages)
+                    : '',
+                'latest_pages' => isset($requiredVariables['list.latest_pages'])
+                    ? $navigation->latestPageList($pages, 12)
+                    : '',
+            ],
+        ]);
+    }
+
+    private function pageMetaHtml(string $date, string $updated, string $language = 'ja'): string
+    {
+        $items = [];
+        if ($date !== '') {
+            $escapedDate = $this->escape(PublicText::date($date, $language));
+            $items[] = '<time datetime="' . $this->escape($date) . '">' . $this->escape(PublicText::text($language, 'published')) . ': ' . $escapedDate . '</time>';
+        }
+
+        if ($updated !== '' && $updated !== $date) {
+            $escapedUpdated = $this->escape(PublicText::date($updated, $language));
+            $items[] = '<time datetime="' . $this->escape($updated) . '">' . $this->escape(PublicText::text($language, 'updated')) . ': ' . $escapedUpdated . '</time>';
+        }
+
+        if ($items === []) {
+            return '';
+        }
+
+        return '<div class="page-meta">' . implode(' ', $items) . '</div>';
+    }
+
+    private function folderFromIndexPath(string $path): ?string
+    {
+        if ($path === '' || $path === 'index.md' || substr($path, -9) !== '/index.md') {
+            return null;
+        }
+
+        $folder = substr($path, 0, -9);
+        return $folder === '' ? null : $folder;
+    }
+
+    private function escape(string $value): string
+    {
+        return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    }
+
+    private function isTagsRoute(string $urlPath): bool
+    {
+        return $urlPath === '/tags' || $urlPath === '/tags/' || strpos($urlPath, '/tags/') === 0;
+    }
+
+    private function isAllRoute(string $urlPath): bool
+    {
+        return $urlPath === '/all' || $urlPath === '/all/';
+    }
+
+    private function isSearchRoute(string $urlPath): bool
+    {
+        return $urlPath === '/search' || $urlPath === '/search/';
+    }
+
+    private function isFeedRoute(string $urlPath): bool
+    {
+        return $urlPath === '/feed.xml' || $urlPath === '/rss.xml';
+    }
+
+    private function isSitemapRoute(string $urlPath): bool
+    {
+        return $urlPath === '/sitemap.xml';
+    }
+
+    private function isRobotsRoute(string $urlPath): bool
+    {
+        return $urlPath === '/robots.txt';
+    }
+
+    private function robotsTxt(string $publicBasePath): string
+    {
+        $lines = ['User-agent: *', 'Allow: /'];
+        $siteUrl = (string) ($this->config['site']['url'] ?? '');
+        if (!empty($this->config['features']['sitemap'])) {
+            $sitemapUrl = Security::absolutePublicUrl($siteUrl, '/sitemap.xml', $publicBasePath);
+            if ($sitemapUrl !== '') {
+                $lines[] = '';
+                $lines[] = 'Sitemap: ' . $sitemapUrl;
+            }
+        }
+
+        return implode("\n", $lines) . "\n";
+    }
+
+    private function queryParam(string $requestUri, string $name): string
+    {
+        $query = parse_url($requestUri, PHP_URL_QUERY);
+        if (!is_string($query) || $query === '') {
+            return '';
+        }
+
+        $params = [];
+        parse_str($query, $params);
+        $value = $params[$name] ?? '';
+        if (is_array($value)) {
+            return '';
+        }
+
+        return (string) $value;
+    }
+
+    private function positivePageNumber(string $requestUri): int
+    {
+        $value = $this->queryParam($requestUri, 'page');
+        if (preg_match('/^[1-9][0-9]{0,8}$/', $value) !== 1) {
+            return 1;
+        }
+
+        return (int) $value;
+    }
+
+    private function normalizeInternalUrl(string $url): string
+    {
+        $path = parse_url($url, PHP_URL_PATH);
+        $path = is_string($path) && $path !== '' ? $path : '/';
+        if ($path[0] !== '/') {
+            $path = '/' . $path;
+        }
+
+        $path = preg_replace('#/+#', '/', $path) ?? '/';
+        if ($path !== '/' && substr($path, -1) === '/') {
+            return rtrim($path, '/') . '/';
+        }
+
+        return $path;
+    }
+
+    /**
+     * @return array<int, array{title: string, url: string}>
+     */
+    private function relatedItemsFromHtml(string $html, string $currentUrl, array $pages, string $publicBasePath): array
+    {
+        $pagesByUrl = [];
+        foreach ($pages as $page) {
+            if (!is_array($page) || !empty($page['draft'])) {
+                continue;
+            }
+
+            $url = $this->normalizePagePath((string) ($page['url'] ?? ''));
+            if ($url === null) {
+                continue;
+            }
+
+            $pagesByUrl[$url] = $page;
+        }
+
+        $current = $this->normalizePagePath($currentUrl);
+        if ($pagesByUrl === [] || $current === null) {
+            return [];
+        }
+
+        preg_match_all(
+            '/<a\\b[^>]*\\bhref\\s*=\\s*(["\\\'])(.*?)\\1[^>]*>.*?<\\/a>/isu',
+            $html,
+            $matches,
+            PREG_SET_ORDER
+        );
+
+        $related = [];
+        $seen = [];
+        foreach ($matches as $match) {
+            $anchorHtml = (string) ($match[0] ?? '');
+            if (stripos($anchorHtml, '<img') !== false) {
+                continue;
+            }
+
+            $path = $this->internalLinkPath((string) ($match[2] ?? ''), $current, $publicBasePath);
+            if ($path === null || $path === $current || isset($seen[$path]) || !isset($pagesByUrl[$path])) {
+                continue;
+            }
+
+            $target = $pagesByUrl[$path];
+            $title = trim((string) ($target['title'] ?? ''));
+            if ($title === '') {
+                $title = (string) ($target['path'] ?? 'Untitled');
+            }
+
+            $seen[$path] = true;
+            $related[] = [
+                'title' => $title,
+                'url' => Security::publicUrl($path, $publicBasePath),
+            ];
+        }
+
+        return $related;
+    }
+
+    private function internalLinkPath(string $href, string $currentUrl, string $publicBasePath): ?string
+    {
+        $href = html_entity_decode(trim($href), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        if ($href === '' || $href[0] === '#' || strpos($href, '//') === 0) {
+            return null;
+        }
+
+        $scheme = parse_url($href, PHP_URL_SCHEME);
+        if ($scheme !== null) {
+            return null;
+        }
+
+        $positions = array_filter([strpos($href, '?'), strpos($href, '#')], static function ($position): bool {
+            return $position !== false;
+        });
+        if ($positions !== []) {
+            $href = substr($href, 0, min($positions));
+        }
+        if ($href === '') {
+            return null;
+        }
+
+        if ($href[0] !== '/') {
+            $base = substr($currentUrl, -1) === '/'
+                ? rtrim($currentUrl, '/')
+                : dirname($currentUrl);
+            $href = rtrim($base, '/') . '/' . ltrim($href, '/');
+        }
+
+        $publicBasePath = Security::normalizeBasePath($publicBasePath);
+        if ($publicBasePath !== '') {
+            if ($href === $publicBasePath) {
+                $href = '/';
+            } elseif (strpos($href, $publicBasePath . '/') === 0) {
+                $href = substr($href, strlen($publicBasePath));
+            } else {
+                return null;
+            }
+        }
+
+        return $this->normalizePagePath($href);
+    }
+
+    private function normalizePagePath(string $url): ?string
+    {
+        $url = trim($url);
+        if ($url === '') {
+            return null;
+        }
+
+        $positions = array_filter([strpos($url, '?'), strpos($url, '#')], static function ($position): bool {
+            return $position !== false;
+        });
+        if ($positions !== []) {
+            $url = substr($url, 0, min($positions));
+        }
+        if ($url === '' || $url[0] !== '/') {
+            $url = '/' . $url;
+        }
+
+        $validation = Security::validateUrlPath($url);
+        if (empty($validation['is_valid'])) {
+            return null;
+        }
+
+        return (string) $validation['path'];
+    }
+
+    private function publicBasePath(): string
+    {
+        $publicBasePath = (string) ($this->config['site']['public_base_path'] ?? '');
+        if ($publicBasePath !== '') {
+            return $publicBasePath;
+        }
+
+        return (string) ($this->config['site']['base_path'] ?? '');
+    }
+
+    private function applyRuntimeSettings(): void
+    {
+        if (!empty($this->config['site']['timezone'])) {
+            date_default_timezone_set((string) $this->config['site']['timezone']);
+        }
+    }
+
+    private function sendSecurityHeaders(): void
+    {
+        header('Content-Type: text/html; charset=utf-8');
+        header('X-Content-Type-Options: nosniff');
+        header('X-Frame-Options: SAMEORIGIN');
+        header('Referrer-Policy: strict-origin-when-cross-origin');
+
+        if (!empty($this->config['security']['content_security_policy'])) {
+            header('Content-Security-Policy: ' . ContentSecurityPolicy::build(
+                Ga4::measurementId($this->config) !== '',
+                $this->ga4Nonce
+            ));
+        }
+    }
+
+}

@@ -21,6 +21,7 @@ final class NavigationBuilder
 
     public function tree(array $pages, string $currentUrl = '/', bool $openAllFolders = false, bool $includeFeed = true): string
     {
+        $this->setLanguageFromPages($pages, $currentUrl);
         $pages = $this->publicPages($pages);
         if ($pages === []) {
             return $this->fallbackTree($currentUrl, $includeFeed);
@@ -122,6 +123,7 @@ final class NavigationBuilder
 
     public function breadcrumbs(array $pages, string $currentUrl): string
     {
+        $this->setLanguageFromPages($pages, $currentUrl);
         $currentUrl = $this->normalizeInternalUrl($currentUrl);
         $byUrl = [];
         foreach ($this->publicPages($pages) as $page) {
@@ -186,6 +188,7 @@ final class NavigationBuilder
 
     public function pageList(array $pages): string
     {
+        $this->setLanguageFromPages($pages);
         $pages = $this->publicPages($pages);
         if ($pages === []) {
             return '';
@@ -203,6 +206,7 @@ final class NavigationBuilder
 
     public function latestPageList(array $pages, int $limit = 12): string
     {
+        $this->setLanguageFromPages($pages);
         if ($limit < 1) {
             return '';
         }
@@ -234,6 +238,7 @@ final class NavigationBuilder
 
     public function folderPageList(array $pages, string $folder, int $currentPage = 1, int $perPage = 30): string
     {
+        $this->setLanguageFromPages($pages);
         $folder = trim(str_replace('\\', '/', $folder), '/');
         if ($folder === '' || $perPage < 1) {
             return '';
@@ -346,6 +351,7 @@ final class NavigationBuilder
 
     public function sectionLinks(array $pages, string $currentUrl = ''): string
     {
+        $this->setLanguageFromPages($pages, $currentUrl);
         $pages = $this->publicPages($pages);
         if ($pages === []) {
             return '';
@@ -409,6 +415,7 @@ final class NavigationBuilder
 
     public function primaryLinks(array $pages, string $currentUrl = '', bool $includeFeed = true): string
     {
+        $this->setLanguageFromPages($pages, $currentUrl);
         $items = $this->primaryItems($pages, $currentUrl, $includeFeed);
 
         $html = '';
@@ -436,7 +443,21 @@ final class NavigationBuilder
 
     public function primaryItems(array $pages, string $currentUrl = '', bool $includeFeed = true): array
     {
+        $this->setLanguageFromPages($pages, $currentUrl);
         return $this->resolvedPrimaryItems($this->autoPrimaryItems($pages, $currentUrl, $includeFeed), true);
+    }
+
+    private function setLanguageFromPages(array $pages, string $currentUrl = ''): void
+    {
+        $currentKey = $this->normalizeInternalUrl($currentUrl);
+        if ($currentKey !== '/') {
+            foreach ($pages as $page) {
+                if (!is_array($page) || $this->normalizeInternalUrl((string) ($page['url'] ?? '/')) !== $currentKey) { continue; }
+                $this->language = LanguageTag::fallback($page['language'] ?? null, $this->language);
+                return;
+            }
+        }
+        $this->language = PublicText::dominantLanguage($pages, $this->language);
     }
 
     private function autoPrimaryItems(array $pages, string $currentUrl = '', bool $includeFeed = true): array

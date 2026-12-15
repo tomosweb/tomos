@@ -165,6 +165,23 @@ final class TemplateRenderer
         $site['language'] = LanguageTag::fallback($site['language'] ?? null);
         $page['language'] = LanguageTag::fallback($page['language'] ?? null, $site['language']);
         $page['direction'] = LanguageTag::direction($page['language']);
+        [$page['title'], $page['description'], $page['excerpt']] = PublicText::systemPage($page, $page['language']);
+        if (!empty($page['is_not_found'])) {
+            $message = PublicText::text($page['language'], strpos((string) ($page['internal_url'] ?? ''), '/tags/') === 0 ? 'tag_page_empty' : 'not_found_description');
+            $page['content'] = '<p>' . $this->escape($message) . '</p><p><a href="' . $this->escape(Security::publicUrl('/', $publicBasePath)) . '">' . $this->escape(PublicText::text($page['language'], 'home')) . '</a></p>';
+        }
+        $page['tags_html'] = str_replace('aria-label="タグ"', 'aria-label="' . $this->escape(PublicText::text($page['language'], 'tag')) . '"', (string) ($page['tags_html'] ?? ''));
+        $page['toc'] = str_replace('aria-label="目次"', 'aria-label="' . $this->escape(PublicText::text($page['language'], 'toc')) . '"', (string) ($page['toc'] ?? ''));
+        $metadata = [];
+        $date = trim((string) ($page['date'] ?? ''));
+        $updated = trim((string) ($page['updated'] ?? ''));
+        if ($date !== '') {
+            $metadata[] = '<time datetime="' . $this->escape($date) . '">' . $this->escape(PublicText::text($page['language'], 'published')) . ': ' . $this->escape(PublicText::date($date, $page['language'])) . '</time>';
+        }
+        if ($updated !== '' && $updated !== $date) {
+            $metadata[] = '<time datetime="' . $this->escape($updated) . '">' . $this->escape(PublicText::text($page['language'], 'updated')) . ': ' . $this->escape(PublicText::date($updated, $page['language'])) . '</time>';
+        }
+        $page['meta_html'] = $metadata === [] ? '' : '<div class="page-meta">' . implode(' ', $metadata) . '</div>';
         $site['base_path'] = Security::normalizeBasePath($basePath);
         $site['public_base_path'] = Security::normalizeBasePath($publicBasePath);
         $site['home_url'] = Security::publicUrl('/', $publicBasePath);

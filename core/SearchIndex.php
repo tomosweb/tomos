@@ -11,10 +11,12 @@ final class SearchIndex
     private string $query = '';
     private string $language;
 
-    public function __construct(array $pages, string $publicBasePath = '', string $language = 'ja')
+    public function __construct(array $pages, string $publicBasePath = '', ?string $language = null)
     {
         $this->publicBasePath = $publicBasePath;
-        $this->language = LanguageTag::fallback($language);
+        $this->language = $language !== null
+            ? LanguageTag::fallback($language)
+            : PublicText::dominantLanguage($pages);
         $this->pages = array_values(array_filter($pages, function ($page): bool {
             return is_array($page) && empty($page['draft']);
         }));

@@ -213,6 +213,14 @@ try {
     if (LanguageTag::direction('ar') !== 'rtl' || LanguageTag::direction('en') !== 'ltr') {
         failMultilingual('language direction was not resolved correctly.');
     }
+    $englishConfig = $config;
+    $englishConfig['site']['language'] = 'en';
+    $englishConfig['paths']['cache_dir'] = $root . '/cache-en-app';
+    $englishApp = new App($englishConfig);
+    $englishSearch = runMultilingual($englishApp, '/search/?q=missing');
+    if (strpos($englishSearch, '<h1>Search</h1>') === false || strpos($englishSearch, 'No pages matched') === false) {
+        failMultilingual('system search pages did not use the dominant public language.');
+    }
 
     $sitemap = runMultilingual($app, '/sitemap.xml');
     if (strpos($sitemap, 'https://example.test/about') === false || strpos($sitemap, 'https://example.test/en/about') === false) {

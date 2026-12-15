@@ -63,6 +63,56 @@ final class PublicText
         return $message;
     }
 
+    public static function dominantLanguage(array $pages, string $fallback = 'ja'): string
+    {
+        $counts = [];
+        foreach ($pages as $page) {
+            if (!is_array($page) || !empty($page['draft'])) { continue; }
+            $language = LanguageTag::normalizeOrNull($page['language'] ?? null);
+            if ($language !== null) { $counts[$language] = ($counts[$language] ?? 0) + 1; }
+        }
+        if ($counts === []) { return LanguageTag::fallback($fallback); }
+        arsort($counts);
+        $mostCommon = reset($counts);
+        $leaders = array_keys(array_filter($counts, static function (int $count) use ($mostCommon): bool {
+            return $count === $mostCommon;
+        }));
+        return count($leaders) === 1 ? $leaders[0] : LanguageTag::fallback($fallback);
+    }
+
+    public static function systemPage(array $page, string $language): array
+    {
+        $url = (string) ($page['internal_url'] ?? $page['url'] ?? '');
+        if (!empty($page['is_not_found'])) {
+            $isMissingTag = strpos($url, '/tags/') === 0;
+            $title = self::text($language, $isMissingTag ? 'tag_not_found' : 'not_found');
+            $description = self::text($language, $isMissingTag ? 'tag_page_empty' : 'not_found_description');
+            return [$title, $description, $description];
+        }
+        $route = rtrim($url, '/') . '/';
+        if ($route === '/search/') {
+            $title = self::text($language, 'search');
+            $description = self::text($language, 'search_description');
+            return [$title, $description, $description];
+        }
+        if ($route === '/tags/') {
+            $title = self::text($language, 'tags');
+            $description = self::text($language, 'tags_description');
+            return [$title, $description, $description];
+        }
+        if ($route === '/all/') {
+            $title = self::text($language, 'all');
+            $description = self::text($language, 'all_description');
+            return [$title, $description, $description];
+        }
+        if (strpos($url, '/tags/') === 0) {
+            $tag = rawurldecode(trim(substr($url, strlen('/tags/')), '/'));
+            $description = self::interpolate($language, 'tag_description', ['tag' => $tag]);
+            return [self::text($language, 'tag') . ': ' . $tag, $description, $description];
+        }
+        return [(string) ($page['title'] ?? ''), (string) ($page['description'] ?? ''), (string) ($page['excerpt'] ?? '')];
+    }
+
     public static function date(string $value, string $language): string
     {
         if (preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $value) !== 1) {
