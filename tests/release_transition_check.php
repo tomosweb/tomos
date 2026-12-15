@@ -19,8 +19,13 @@ if ($targetVersion === '1.1.11') {
 }
 // The caller provides the formally released public baseline explicitly.
 $runtimeFiles = UpdateFileSet::fromGitDiff($root, $fromRef, 'HEAD');
-// Recover the three required Members entrypoints omitted from the site’s prior test baseline.
-if ($fromVersion === '1.1.16' && $targetVersion === '1.1.17') {
+// The bootstrap artifact updates the server allowlist first; defer endpoint paths to the next signed transition.
+if (getenv('TOMOS_UPDATE_BOOTSTRAP') === '1') {
+    $runtimeFiles = array_values(array_filter(
+        $runtimeFiles,
+        static fn (string $path): bool => strpos($path, 'members/') !== 0
+    ));
+} elseif ($fromVersion === '1.1.16' && $targetVersion === '1.1.17') {
     $runtimeFiles = array_merge($runtimeFiles, [
         'members/oauth-client-metadata.json.php',
         'members/login/index.php',
