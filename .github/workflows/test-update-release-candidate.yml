@@ -54,7 +54,6 @@ jobs:
         env:
           TOMOS_RELEASE_FROM_REF: refs/tomos-test/v1.1.16
           TOMOS_RELEASE_TRANSITION_ARTIFACT_DIR: build/test-update
-          TOMOS_UPDATE_BOOTSTRAP: '1'
         run: |
           set -euo pipefail
           php tests/release_transition_check.php
