@@ -9,6 +9,26 @@ final class BlueskyOAuthMetadata
     public const SCOPE = 'atproto repo:app.bsky.feed.post?action=create blob:*/*';
 
     /** @return array<string,mixed> */
+    public static function membersClientMetadata(array $config): array
+    {
+        $base = self::siteBaseUrl($config);
+        return [
+            'client_id' => $base . '/members/oauth-client-metadata.json.php',
+            'client_name' => 'Tomos Members',
+            'client_uri' => $base . '/',
+            'redirect_uris' => [$base . '/members/auth/callback/'],
+            'grant_types' => ['authorization_code'],
+            'response_types' => ['code'],
+            'scope' => 'atproto',
+            'token_endpoint_auth_method' => 'private_key_jwt',
+            'token_endpoint_auth_signing_alg' => 'ES256',
+            'jwks_uri' => $base . '/tomos-bluesky-jwks.json.php',
+            'application_type' => 'web',
+            'dpop_bound_access_tokens' => true,
+        ];
+    }
+
+    /** @return array<string,mixed> */
     public static function clientMetadata(array $config): array
     {
         $base = self::siteBaseUrl($config);
