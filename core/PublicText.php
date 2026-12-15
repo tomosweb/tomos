@@ -9,7 +9,7 @@ final class PublicText
 {
     private const CATALOGS = [
         'ja' => [
-            'about' => 'このサイトについて', 'home' => 'ホーム', 'all' => 'すべての項目', 'all_description' => '公開中のすべてのページを一覧します。', 'article_list' => '記事一覧',
+            'about' => 'このサイトについて', 'home' => 'ホーム', 'nav_home' => 'Home', 'nav_about' => 'About', 'nav_search' => 'Search', 'nav_tags' => 'Tags', 'all' => 'すべての項目', 'all_description' => '公開中のすべてのページを一覧します。', 'article_list' => '記事一覧',
             'article_list_link' => '記事一覧へのリンク', 'articles_suffix' => ' の記事を見る',
             'home_suffix' => ' のホーム', 'blog_intro' => '日々の記録と、作って考えたこと。', 'menu' => 'メニュー', 'mobile_menu' => 'モバイルメニュー',
             'open_menu' => 'メニューを開く', 'primary_pages' => '主要ページ', 'site_pages' => 'サイト内ページ', 'page_list' => 'ページ一覧',
@@ -25,7 +25,7 @@ final class PublicText
             'view_articles_prefix' => '', 'view_articles_suffix' => 'の記事を見る', 'product_docs' => 'Tomosの使い方',
         ],
         'en' => [
-            'about' => 'About this site', 'home' => 'Home', 'all' => 'All pages', 'all_description' => 'Browse all published pages.', 'article_list' => 'Articles',
+            'about' => 'About this site', 'home' => 'Home', 'nav_home' => 'Home', 'nav_about' => 'About', 'nav_search' => 'Search', 'nav_tags' => 'Tags', 'all' => 'All pages', 'all_description' => 'Browse all published pages.', 'article_list' => 'Articles',
             'article_list_link' => 'Article list', 'articles_suffix' => ' articles',
             'home_suffix' => ' home', 'blog_intro' => 'Notes on daily life, ideas, and projects.', 'menu' => 'Menu', 'mobile_menu' => 'Mobile menu',
             'open_menu' => 'Open menu', 'primary_pages' => 'Main navigation', 'site_pages' => 'Site pages', 'page_list' => 'Pages',
