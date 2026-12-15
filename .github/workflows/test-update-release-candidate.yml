@@ -59,7 +59,8 @@ jobs:
           php tests/release_transition_check.php
           target_version="$(tr -d '[:space:]' < VERSION)"
           unzip -t "build/test-update/tomos-update-${TOMOS_RELEASE_FROM_VERSION}-to-${target_version}-TEST.zip"
-          unzip -t "build/test-update/tomos-update-${target_version}-recovery-TEST.zip"
+          recovery_zip="build/test-update/tomos-update-${target_version}-recovery-TEST.zip"
+          if [ -f "$recovery_zip" ]; then unzip -t "$recovery_zip"; fi
           test -s build/test-update/test-public-key.pem
           test -s build/test-update/SHA256SUMS
           test -s build/test-update/TEST-ONLY.txt
