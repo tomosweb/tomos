@@ -100,6 +100,29 @@ try {
     check(!array_key_exists('minimum_version', $manifest), 'manifest does not contain legacy minimum_version');
     $zip->close();
 
+    $membersPaths = [
+        'members/oauth-client-metadata.json.php',
+        'members/login/index.php',
+        'members/auth/callback/index.php',
+    ];
+    $membersOutput = $tmp . '/tomos-update-' . $targetVersion . '-members-bootstrap.zip';
+    [$code, $outputText] = runBuilder($root, $tmp, [
+        'from' => $fromVersion,
+        'version' => $targetVersion,
+        'private-key' => $privateKeyPath,
+        'output' => $membersOutput,
+        'file' => array_merge(['VERSION'], $membersPaths),
+    ]);
+    check($code === 0, 'builder accepts the exact Members bootstrap routes: ' . $outputText);
+    $membersZip = new ZipArchive();
+    check($membersZip->open($membersOutput) === true, 'Members bootstrap ZIP opens');
+    $membersManifest = json_decode((string) $membersZip->getFromName('manifest.json'), true);
+    foreach ($membersPaths as $membersPath) {
+        check($membersZip->locateName('files/' . $membersPath) !== false, 'Members bootstrap ZIP contains ' . $membersPath);
+        check(isset($membersManifest['files'][$membersPath]), 'Members manifest records ' . $membersPath);
+    }
+    $membersZip->close();
+
     $recoveryOutput = $tmp . '/tomos-update-' . $targetVersion . '-recovery.zip';
     [$code, $outputText] = runBuilder($root, $tmp, [
         'from' => $targetVersion,
