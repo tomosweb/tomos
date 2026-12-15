@@ -204,7 +204,7 @@ try {
         failMultilingual('Japanese page did not render the minimal language contract.');
     }
     $fallback = runMultilingual($app, '/default');
-    if (strpos($fallback, '<html lang="ja">') === false) {
+    if (strpos($fallback, '<html lang="ja" dir="ltr">') === false) {
         failMultilingual('page without language did not use site language in HTML.');
     }
     if (PublicText::date('2026-08-19', 'ja') !== '2026-08-19' || PublicText::date('2026-08-19', 'en') !== 'Aug 19, 2026') {

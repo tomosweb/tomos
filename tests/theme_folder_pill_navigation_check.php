@@ -151,7 +151,7 @@ function checkScenario(string $themeId, string $version, string $backClass, bool
     assertContains($pageTwo, 'href="/diary/" class="folder-pagination-prev"', $themeId . ' previous link');
 
     $article = render($config, '/diary/article-01');
-    assertContains($article, '<a class="' . $backClass . '" href="/">Home</a>', $themeId . ' Home back link');
+    assertContains($article, '<a class="' . $backClass . '" href="/">ホーム</a>', $themeId . ' Home back link');
     assertNotContains($article, '← すべての記事', $themeId . ' legacy back-link copy');
 }
 
