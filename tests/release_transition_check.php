@@ -6,6 +6,7 @@ $root = dirname(__DIR__);
 $targetVersion = trim((string) file_get_contents($root . '/VERSION'));
 $fromVersion = trim((string) (getenv('TOMOS_RELEASE_FROM_VERSION') ?: ''));
 $fromRef = trim((string) (getenv('TOMOS_RELEASE_FROM_REF') ?: ''));
+$bootstrapUpdate = getenv('TOMOS_UPDATE_BOOTSTRAP') === '1';
 if ($fromVersion === '' || preg_match('/\A[0-9]+(?:\.[0-9]+)*\z/', $fromVersion) !== 1) {
     throw new RuntimeException('TOMOS_RELEASE_FROM_VERSION must be provided as a stable version');
 }
@@ -224,13 +225,105 @@ try {
         file_put_contents(
             rtrim($artifactDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'TEST-ONLY.txt',
             "TEST ONLY - DO NOT PUBLISH\n"
-            . 'Transition: v' . $fromVersion . ' -> v' . $targetVersion . "\n"
-            . "This Update ZIP is signed with an ephemeral test key.\n"
-            . "Use test-public-key.pem only in an isolated copy of the v{$fromVersion} test environment.\n",
+            . 'Stage 1 (bootstrap): v' . $fromVersion . ' -> v' . $targetVersion . "\n"
+            . 'Stage 2 (Members recovery): v' . $targetVersion . ' -> v' . $targetVersion . "\n"
+            . "Both ZIPs use the same ephemeral test key.\n"
+            . "Use only in the isolated verification site.\n",
             LOCK_EX
         );
         echo 'test update artifact: ' . $artifactPath . PHP_EOL;
         echo 'test update sha256: ' . $sha256 . PHP_EOL;
+    }
+
+    if ($bootstrapUpdate) {
+        $recoveryFiles = [
+            'VERSION',
+            'members/oauth-client-metadata.json.php',
+            'members/login/index.php',
+            'members/auth/callback/index.php',
+        ];
+        sort($recoveryFiles);
+        $recoveryOutput = $tmp . '/tomos-update-' . $targetVersion . '-recovery.zip';
+        $recoveryCommand = escapeshellarg(PHP_BINARY)
+            . ' ' . escapeshellarg($root . '/tools/build-update-package.php')
+            . ' ' . escapeshellarg('--from=' . $targetVersion)
+            . ' ' . escapeshellarg('--version=' . $targetVersion)
+            . ' ' . escapeshellarg('--recovery')
+            . ' ' . escapeshellarg('--private-key=' . $keyPath)
+            . ' ' . escapeshellarg('--output=' . $recoveryOutput);
+        foreach ($recoveryFiles as $recoveryFile) {
+            $recoveryCommand .= ' ' . escapeshellarg('--file=' . $recoveryFile);
+        }
+        $recoveryLines = [];
+        $recoveryCode = 0;
+        exec($recoveryCommand . ' 2>&1', $recoveryLines, $recoveryCode);
+        if ($recoveryCode !== 0) {
+            throw new RuntimeException('same-version Members recovery package build failed: ' . implode("\n", $recoveryLines));
+        }
+
+        $recoveryZip = new ZipArchive();
+        if ($recoveryZip->open($recoveryOutput) !== true) {
+            throw new RuntimeException('Members recovery package is not readable');
+        }
+        try {
+            $recoveryManifestRaw = $recoveryZip->getFromName('manifest.json');
+            $recoverySignature = $recoveryZip->getFromName('manifest.sig');
+            $recoveryManifest = is_string($recoveryManifestRaw) ? json_decode($recoveryManifestRaw, true) : null;
+            $keyDetails = openssl_pkey_get_details($key);
+            $testPublicKey = is_array($keyDetails) ? (string) ($keyDetails['key'] ?? '') : '';
+            if (!is_array($recoveryManifest)
+                || ($recoveryManifest['product'] ?? null) !== 'Tomos'
+                || ($recoveryManifest['from_version'] ?? null) !== $targetVersion
+                || ($recoveryManifest['version'] ?? null) !== $targetVersion
+                || ($recoveryManifest['recovery'] ?? null) !== true
+                || !is_string($recoveryManifestRaw)
+                || !is_string($recoverySignature)
+                || $testPublicKey === ''
+                || openssl_verify($recoveryManifestRaw, $recoverySignature, $testPublicKey, OPENSSL_ALGO_SHA256) !== 1
+            ) {
+                throw new RuntimeException('Members recovery manifest or signature is invalid');
+            }
+            $recoveryManifestPaths = array_keys(is_array($recoveryManifest['files'] ?? null) ? $recoveryManifest['files'] : []);
+            sort($recoveryManifestPaths);
+            $expectedRecoveryPaths = UpdateFileSet::packagePaths($recoveryFiles);
+            sort($expectedRecoveryPaths);
+            if ($recoveryManifestPaths !== $expectedRecoveryPaths
+                || $recoveryZip->numFiles !== count($expectedRecoveryPaths) + 2
+            ) {
+                throw new RuntimeException('Members recovery manifest does not exactly cover its files');
+            }
+            foreach ($expectedRecoveryPaths as $recoveryPath) {
+                $bytes = $recoveryZip->getFromName('files/' . $recoveryPath);
+                if (!is_string($bytes)
+                    || ($recoveryManifest['files'][$recoveryPath] ?? null) !== hash('sha256', $bytes)
+                ) {
+                    throw new RuntimeException('Members recovery payload hash mismatch: ' . $recoveryPath);
+                }
+            }
+        } finally {
+            $recoveryZip->close();
+        }
+
+        if ($artifactDir !== '') {
+            $recoveryArtifactName = 'tomos-update-' . $targetVersion . '-recovery-TEST.zip';
+            $recoveryArtifactPath = rtrim($artifactDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . $recoveryArtifactName;
+            if (!copy($recoveryOutput, $recoveryArtifactPath)) {
+                throw new RuntimeException('could not preserve Members recovery Update ZIP artifact');
+            }
+            $recoverySha256 = hash_file('sha256', $recoveryArtifactPath);
+            file_put_contents(
+                rtrim($artifactDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'SHA256SUMS',
+                $recoverySha256 . '  ' . $recoveryArtifactName . "\n",
+                FILE_APPEND | LOCK_EX
+            );
+            file_put_contents(
+                rtrim($artifactDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'TEST-ONLY.txt',
+                "Stage 2 recovery: v{$targetVersion} -> v{$targetVersion}; same ephemeral TEST key as stage 1.\n",
+                FILE_APPEND | LOCK_EX
+            );
+            echo 'Members recovery artifact: ' . $recoveryArtifactPath . PHP_EOL;
+            echo 'Members recovery sha256: ' . $recoverySha256 . PHP_EOL;
+        }
     }
 
     echo "release_transition_check: OK\n";
