@@ -34,9 +34,9 @@ h1, h2, h3, p { margin-block: 0; }
   border-top: 1px solid var(--rule);
 }
 .reading { width: min(100%, 680px); margin: 1.65rem auto; }
-.reading h1 { line-height: 1.35; margin: .55em 0 .35em; }
+.reading h1 { font-family: var(--serif); line-height: 1.35; margin: .55em 0 .35em; }
 .page-meta { font-size: .85rem; }
-.prose { line-height: 1.85; }
+.prose { font-family: var(--serif); line-height: 1.85; }
 .prose > * + * { margin-top: 1em; }
 .prose img { max-width: 100%; height: auto; }
 .prose pre { overflow-x: auto; padding: 1em; background: var(--surface); }
