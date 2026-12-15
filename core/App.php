@@ -26,6 +26,11 @@ final class App
     {
         $this->applyRuntimeSettings();
         $this->sendSecurityHeaders();
+        $assetRequest = $_GET['__tomos_member_asset'] ?? null;
+        if (is_string($assetRequest) && $assetRequest !== '') {
+            (new MembersAssetAccess($this->config))->serve($assetRequest);
+            return;
+        }
         $performance = new PerformanceLogger($this->config);
 
         try {
@@ -57,6 +62,8 @@ final class App
         $route = $router->resolve($requestUri);
         $performance->lap('route_resolve');
         $pages = $metadataIndex !== null ? $this->loadPages($metadataIndex, $performance) : [];
+        $membersGate = new MembersAccessGate($this->config);
+        $pages = $membersGate->filterVisiblePages($pages);
         $performance->lap('pages_ready');
         $navigation = new NavigationBuilder($publicBasePath, $this->themeSettings()->settings()['navigation'] ?? []);
 
@@ -171,6 +178,12 @@ final class App
         } else {
             $performance->set('markdown_render', 'skipped');
             $performance->set('wiki_link_parse', 'skipped');
+        }
+
+        if (!$membersGate->canView($page)) {
+            http_response_code(404);
+            echo $this->renderMembersAccessRequiredPage($renderer, $navigation, $pages, $route->urlPath);
+            return;
         }
 
         echo $this->renderPage($renderer, $navigation, $pages, [
@@ -399,6 +412,55 @@ final class App
         }
 
         return ltrim(substr($normalizedMarkdown, strlen($matches[0])), "\n");
+    }
+
+    private function renderMembersAccessRequiredPage(
+        TemplateRenderer $renderer,
+        NavigationBuilder $navigation,
+        array $pages,
+        string $currentUrl
+    ): string {
+        header('Cache-Control: private, no-store, max-age=0');
+        header('X-Robots-Tag: noindex, nofollow');
+        $loginUrl = MembersSession::publicPath($this->config, 'members/login/');
+        $returnTo = MembersSession::normalizeReturnTo($currentUrl);
+        $loginUrl .= '?return_to=' . rawurlencode($returnTo);
+        $content = '<p>このページはBlueskyのフォロー関係に基づく限定公開です。</p>';
+        $identity = MembersSession::start($this->config) ? MembersSession::identity() : null;
+        if ($identity === null) {
+            $content .= '<p><a href="' . htmlspecialchars($loginUrl, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '">Blueskyでログインして閲覧する</a></p>';
+        } else {
+            $members = is_array($this->config['members'] ?? null) ? $this->config['members'] : [];
+            $ownerDid = trim((string) ($members['owner_did'] ?? ''));
+            $content .= '<p>ログイン中のアカウントでは閲覧できないか、フォロー関係を確認できませんでした。</p>';
+            if (MembersSession::validDid($ownerDid)) {
+                $profile = 'https://bsky.app/profile/' . rawurlencode($ownerDid);
+                $content .= '<p>判定対象アカウントを確認してください: <a rel="noopener noreferrer" href="' . htmlspecialchars($profile, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '">' . htmlspecialchars($ownerDid, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</a></p>';
+            }
+            $content .= '<p><a href="' . htmlspecialchars($loginUrl, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '">ログイン状態とログアウトを確認する</a></p>';
+        }
+        $content .= '<p><a href="' . htmlspecialchars(MembersSession::publicPath($this->config, ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '">トップページへ戻る</a></p>';
+
+        return $this->renderPage($renderer, $navigation, $pages, [
+            'title' => '限定公開ページ',
+            'description' => 'このページはBlueskyのフォロー関係に基づく限定公開です。',
+            'url' => '',
+            'page_type' => 'website',
+            'title_explicit' => true,
+            'date' => '',
+            'published' => '',
+            'updated' => '',
+            'image' => '',
+            'excerpt' => '',
+            'tags' => [],
+            'tags_html' => '',
+            'content' => $content,
+            'internal_url' => $currentUrl,
+            'status' => 404,
+            'is_not_found' => true,
+            'breadcrumbs' => $navigation->notFoundBreadcrumbs('限定公開ページ'),
+            'track_page' => false,
+        ]);
     }
 
     private function renderNotFoundPage(
