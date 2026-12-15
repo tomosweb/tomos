@@ -15,6 +15,7 @@ spl_autoload_register(static function (string $class): void {
 
 use Tomos\App;
 use Tomos\HtmlCache;
+use Tomos\MembersAssetAccess;
 
 function membersDirectRouteFail(string $message): void
 {
@@ -66,8 +67,9 @@ try {
     membersDirectRouteWrite($root . '/theme-settings.php', "<?php\nreturn [];\n");
     membersDirectRouteWrite(
         $contentDir . '/restricted-fixture.md',
-        "---\ntitle: Restricted Fixture\nvisibility: followers\n---\nMEMBERS_PRIVATE_BODY_SENTINEL\n"
+        "---\ntitle: Restricted Fixture\nvisibility: followers\n---\n![private](/content/restricted-fixture.png)\nMEMBERS_PRIVATE_BODY_SENTINEL\n"
     );
+    membersDirectRouteWrite($contentDir . '/restricted-fixture.png', 'MEMBERS_PRIVATE_ASSET_SENTINEL');
 
     $config = [
         'site' => [
@@ -123,6 +125,21 @@ try {
     $cachedHtml = (new HtmlCache($cacheDir, true))->getPath('restricted-fixture.md');
     if (is_file($cachedHtml)) {
         membersDirectRouteFail('denied request must not render or cache the private article body');
+    }
+
+    http_response_code(200);
+    ob_start();
+    try {
+        (new MembersAssetAccess($config))->serve('restricted-fixture.png');
+        $assetResponse = (string) ob_get_contents();
+    } finally {
+        ob_end_clean();
+    }
+    if (http_response_code() !== 404) {
+        membersDirectRouteFail('direct request to an image referenced by a followers-only article must return 404');
+    }
+    if (strpos($assetResponse, 'MEMBERS_PRIVATE_ASSET_SENTINEL') !== false) {
+        membersDirectRouteFail('denied image response must not include the private asset bytes');
     }
 
     echo "members_direct_route_gate_check: OK\n";
