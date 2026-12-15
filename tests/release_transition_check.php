@@ -19,6 +19,16 @@ if ($targetVersion === '1.1.11') {
 }
 // The caller provides the formally released public baseline explicitly.
 $runtimeFiles = UpdateFileSet::fromGitDiff($root, $fromRef, 'HEAD');
+// Recover the three required Members entrypoints omitted from the site’s prior test baseline.
+if ($fromVersion === '1.1.16' && $targetVersion === '1.1.17') {
+    $runtimeFiles = array_merge($runtimeFiles, [
+        'members/oauth-client-metadata.json.php',
+        'members/login/index.php',
+        'members/auth/callback/index.php',
+    ]);
+}
+$runtimeFiles = array_values(array_unique($runtimeFiles));
+sort($runtimeFiles);
 if (!in_array('VERSION', $runtimeFiles, true)) {
     $runtimeFiles[] = 'VERSION';
     sort($runtimeFiles);
