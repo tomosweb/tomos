@@ -83,7 +83,7 @@ final class PostInboxPreview
             $page['description'] = (string) (($this->config['site']['description'] ?? ''));
         }
 
-        $navigation = new NavigationBuilder($this->publicBasePath, (new ThemeSettings($this->rootDir))->settings()['navigation'] ?? []);
+        $navigation = new NavigationBuilder($this->publicBasePath, (new ThemeSettings($this->rootDir))->settings()['navigation'] ?? [], (string) ($this->config['site']['language'] ?? 'ja'));
         $renderer = new TemplateRenderer($this->config);
         $required = $renderer->requiredVariablesForPage($page);
         $tree = isset($required['nav.tree']) || isset($required['nav.mobile_tree'])
@@ -165,10 +165,12 @@ final class PostInboxPreview
     {
         $items = [];
         if ($date !== '') {
-            $items[] = '<time datetime="' . $this->escape($date) . '">公開日: ' . $this->escape($date) . '</time>';
+            $language = (string) ($this->config['site']['language'] ?? 'ja');
+            $items[] = '<time datetime="' . $this->escape($date) . '">' . $this->escape(PublicText::text($language, 'published')) . ': ' . $this->escape(PublicText::date($date, $language)) . '</time>';
         }
         if ($updated !== '' && $updated !== $date) {
-            $items[] = '<time datetime="' . $this->escape($updated) . '">更新日: ' . $this->escape($updated) . '</time>';
+            $language = (string) ($this->config['site']['language'] ?? 'ja');
+            $items[] = '<time datetime="' . $this->escape($updated) . '">' . $this->escape(PublicText::text($language, 'updated')) . ': ' . $this->escape(PublicText::date($updated, $language)) . '</time>';
         }
 
         return $items === [] ? '' : '<div class="page-meta">' . implode(' ', $items) . '</div>';

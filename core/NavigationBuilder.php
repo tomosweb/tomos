@@ -10,11 +10,13 @@ final class NavigationBuilder
 
     private string $publicBasePath;
     private array $navigationSettings;
+    private string $language;
 
-    public function __construct(string $publicBasePath = '', array $navigationSettings = [])
+    public function __construct(string $publicBasePath = '', array $navigationSettings = [], string $language = 'ja')
     {
         $this->publicBasePath = $publicBasePath;
         $this->navigationSettings = $navigationSettings;
+        $this->language = LanguageTag::fallback($language);
     }
 
     public function tree(array $pages, string $currentUrl = '/', bool $openAllFolders = false, bool $includeFeed = true): string
@@ -58,7 +60,7 @@ final class NavigationBuilder
         $resolvedByPath = $this->navigationItemsByPath($resolved);
         $manual = ($this->navigationSettings['mode'] ?? 'auto') === 'manual';
 
-        $html = '<nav class="page-tree" aria-label="サイト内ページ">' . "\n<ul>";
+        $html = '<nav class="page-tree" aria-label="' . $this->escape(PublicText::text($this->language, 'site_pages')) . '">' . "\n<ul>";
 
         foreach ($rootPages as $page) {
             $navigationPath = $this->navigationPathForPage($page);
@@ -88,13 +90,14 @@ final class NavigationBuilder
             $html .= '<summary>' . $this->escape($folderLabel) . '</summary>';
             $html .= '<ul>';
             foreach ($folderPages as $page) {
-                $label = $this->isFolderIndexPage($page, $folder) ? $folderLabel . 'トップ' : null;
+                $label = $this->isFolderIndexPage($page, $folder) ? $folderLabel . (strtolower(explode('-', $this->language)[0]) === 'ja' ? 'トップ' : ' home') : null;
                 $html .= $this->pageListItem($page, $currentUrl, $label);
             }
             if (count($allFolderPages) > count($folderPages)) {
                 $articleCount = count($allFolderPages) - ($folderIndex !== null ? 1 : 0);
                 $folderUrl = Security::publicUrl('/' . rawurlencode($folder) . '/', $this->publicBasePath);
-                $html .= '<li class="nav-folder-all"><a href="' . $this->escape($folderUrl) . '">すべて見る（' . $articleCount . '件）</a></li>';
+                $label = strtolower(explode('-', $this->language)[0]) === 'ja' ? 'すべて見る（' . $articleCount . '件）' : 'View all (' . $articleCount . ')';
+                $html .= '<li class="nav-folder-all"><a href="' . $this->escape($folderUrl) . '">' . $this->escape($label) . '</a></li>';
             }
             $html .= '</ul></details></li>';
         }
@@ -106,8 +109,8 @@ final class NavigationBuilder
                 }
             }
         } else {
-            $html .= $this->systemListItem('/search/', '検索', $currentUrl);
-            $html .= $this->systemListItem('/tags/', 'タグ一覧', $currentUrl);
+            $html .= $this->systemListItem('/search/', PublicText::text($this->language, 'search'), $currentUrl);
+            $html .= $this->systemListItem('/tags/', PublicText::text($this->language, 'tags'), $currentUrl);
             if ($includeFeed) {
                 $html .= $this->systemListItem('/feed.xml', 'RSS', $currentUrl);
             }
@@ -128,8 +131,8 @@ final class NavigationBuilder
         }
 
         $resolvedByPath = $this->navigationItemsByPath($this->resolvedPrimaryItems($this->autoPrimaryItems($pages, $currentUrl)));
-        $homeLabel = $resolvedByPath[$this->navigationKey('/')]['label'] ?? 'Home';
-        $html = '<nav class="breadcrumbs" aria-label="パンくず">';
+        $homeLabel = $resolvedByPath[$this->navigationKey('/')]['label'] ?? PublicText::text($this->language, 'home');
+        $html = '<nav class="breadcrumbs" aria-label="' . $this->escape(PublicText::text($this->language, 'breadcrumbs')) . '">';
         $html .= '<a href="' . $this->escape(Security::publicUrl('/', $this->publicBasePath)) . '">' . $this->escape((string) $homeLabel) . '</a>';
 
         if ($currentUrl === '/') {
@@ -169,10 +172,11 @@ final class NavigationBuilder
         return $html;
     }
 
-    public function notFoundBreadcrumbs(string $label = 'ページが見つかりません'): string
+    public function notFoundBreadcrumbs(string $label = ''): string
     {
-        $html = '<nav class="breadcrumbs" aria-label="パンくず">';
-        $html .= '<a href="' . $this->escape(Security::publicUrl('/', $this->publicBasePath)) . '">Home</a>';
+        $label = $label !== '' ? $label : (strtolower(explode('-', $this->language)[0]) === 'ja' ? 'ページが見つかりません' : 'Page not found');
+        $html = '<nav class="breadcrumbs" aria-label="' . $this->escape(PublicText::text($this->language, 'breadcrumbs')) . '">';
+        $html .= '<a href="' . $this->escape(Security::publicUrl('/', $this->publicBasePath)) . '">' . $this->escape(PublicText::text($this->language, 'home')) . '</a>';
         $html .= ' <span aria-hidden="true">/</span> ';
         $html .= '<span>' . $this->escape($label) . '</span>';
         $html .= '</nav>';
@@ -258,7 +262,10 @@ final class NavigationBuilder
         $rangeEnd = $offset + count($visiblePages);
 
         $html = '<section class="folder-page-list" aria-label="' . $this->escape($folder) . ' page list">';
-        $html .= '<p class="folder-page-summary">全' . $totalItems . '件中 ' . $rangeStart . '–' . $rangeEnd . '件を表示</p>';
+        $summary = strtolower(explode('-', $this->language)[0]) === 'ja'
+            ? '全' . $totalItems . '件中 ' . $rangeStart . '–' . $rangeEnd . '件を表示'
+            : 'Showing ' . $rangeStart . '–' . $rangeEnd . ' of ' . $totalItems;
+        $html .= '<p class="folder-page-summary">' . $this->escape($summary) . '</p>';
         $html .= '<ul class="page-list-items">';
         foreach ($visiblePages as $page) {
             $html .= $this->pageListItem($page, '');
@@ -274,11 +281,11 @@ final class NavigationBuilder
 
     private function folderPagination(string $folder, int $currentPage, int $totalPages): string
     {
-        $html = '<nav class="folder-pagination" aria-label="記事一覧のページ">';
+        $html = '<nav class="folder-pagination" aria-label="' . $this->escape(PublicText::text($this->language, 'article_list')) . '">';
         if ($currentPage > 1) {
-            $html .= $this->paginationLink($folder, $currentPage - 1, '前へ', 'folder-pagination-prev', 'prev');
+            $html .= $this->paginationLink($folder, $currentPage - 1, strtolower(explode('-', $this->language)[0]) === 'ja' ? '前へ' : 'Previous', 'folder-pagination-prev', 'prev');
         } else {
-            $html .= '<span class="folder-pagination-prev is-disabled" aria-disabled="true">前へ</span>';
+            $html .= '<span class="folder-pagination-prev is-disabled" aria-disabled="true">' . (strtolower(explode('-', $this->language)[0]) === 'ja' ? '前へ' : 'Previous') . '</span>';
         }
 
         $html .= '<ol class="folder-pagination-pages">';
@@ -306,9 +313,9 @@ final class NavigationBuilder
         $html .= '</ol>';
 
         if ($currentPage < $totalPages) {
-            $html .= $this->paginationLink($folder, $currentPage + 1, '次へ', 'folder-pagination-next', 'next');
+            $html .= $this->paginationLink($folder, $currentPage + 1, strtolower(explode('-', $this->language)[0]) === 'ja' ? '次へ' : 'Next', 'folder-pagination-next', 'next');
         } else {
-            $html .= '<span class="folder-pagination-next is-disabled" aria-disabled="true">次へ</span>';
+            $html .= '<span class="folder-pagination-next is-disabled" aria-disabled="true">' . (strtolower(explode('-', $this->language)[0]) === 'ja' ? '次へ' : 'Next') . '</span>';
         }
         $html .= '</nav>';
 
@@ -435,8 +442,8 @@ final class NavigationBuilder
     private function autoPrimaryItems(array $pages, string $currentUrl = '', bool $includeFeed = true): array
     {
         $items = [
-            $this->primaryLinkItem('/', 'Home', 'home', $currentUrl, '', false, true),
-            $this->primaryLinkItem('/about', 'About', 'about', $currentUrl),
+            $this->primaryLinkItem('/', PublicText::text($this->language, 'home'), 'home', $currentUrl, '', false, true),
+            $this->primaryLinkItem('/about', PublicText::text($this->language, 'about'), 'about', $currentUrl),
         ];
 
         foreach ($this->firstLevelFolders($pages) as $folder) {
@@ -551,9 +558,9 @@ final class NavigationBuilder
         $href = Security::publicUrl('/', $this->publicBasePath);
         $class = $this->normalizeInternalUrl($currentUrl) === '/' ? ' class="is-active" aria-current="page"' : '';
 
-        $html = '<nav class="page-tree" aria-label="サイト内ページ"><ul><li><a href="' . $this->escape($href) . '"' . $class . '>Home</a></li>';
-        $html .= $this->systemListItem('/search/', '検索', $currentUrl);
-        $html .= $this->systemListItem('/tags/', 'タグ一覧', $currentUrl);
+        $html = '<nav class="page-tree" aria-label="' . $this->escape(PublicText::text($this->language, 'site_pages')) . '"><ul><li><a href="' . $this->escape($href) . '"' . $class . '>' . $this->escape(PublicText::text($this->language, 'home')) . '</a></li>';
+        $html .= $this->systemListItem('/search/', PublicText::text($this->language, 'search'), $currentUrl);
+        $html .= $this->systemListItem('/tags/', PublicText::text($this->language, 'tags'), $currentUrl);
         if ($includeFeed) {
             $html .= $this->systemListItem('/feed.xml', 'RSS', $currentUrl);
         }

@@ -9,10 +9,12 @@ final class SearchIndex
     private array $pages;
     private string $publicBasePath;
     private string $query = '';
+    private string $language;
 
-    public function __construct(array $pages, string $publicBasePath = '')
+    public function __construct(array $pages, string $publicBasePath = '', string $language = 'ja')
     {
         $this->publicBasePath = $publicBasePath;
+        $this->language = LanguageTag::fallback($language);
         $this->pages = array_values(array_filter($pages, function ($page): bool {
             return is_array($page) && empty($page['draft']);
         }));
@@ -69,22 +71,22 @@ final class SearchIndex
         $results = $this->search($query);
 
         $html = '<section class="search-page">';
-        $html .= '<h1>検索</h1>';
+        $html .= '<h1>' . $this->escape(PublicText::text($this->language, 'search')) . '</h1>';
         $html .= $this->formHtml($query);
 
         if ($query === '') {
-            $html .= '<p class="search-summary">検索語を入力してください。</p>';
+            $html .= '<p class="search-summary">' . $this->escape(PublicText::text($this->language, 'search_prompt')) . '</p>';
             $html .= '</section>';
             return $html;
         }
 
         if ($results === []) {
-            $html .= '<p class="search-summary">「' . $this->escape($query) . '」に一致するページはありませんでした。</p>';
+            $html .= '<p class="search-summary">' . $this->escape(PublicText::interpolate($this->language, 'search_no_results', ['query' => $query])) . '</p>';
             $html .= '</section>';
             return $html;
         }
 
-        $html .= '<p class="search-summary">「' . $this->escape($query) . '」の検索結果: ' . count($results) . '件</p>';
+        $html .= '<p class="search-summary">' . $this->escape(PublicText::interpolate($this->language, 'search_results', ['query' => $query, 'count' => count($results)])) . '</p>';
         $html .= '<ul class="search-results">';
         foreach ($results as $page) {
             $href = Security::publicUrl((string) ($page['url'] ?? '/'), $this->publicBasePath);
@@ -107,10 +109,10 @@ final class SearchIndex
 
     public function breadcrumbs(): string
     {
-        $html = '<nav class="breadcrumbs" aria-label="パンくず">';
-        $html .= '<a href="' . $this->escape(Security::publicUrl('/', $this->publicBasePath)) . '">Home</a>';
+        $html = '<nav class="breadcrumbs" aria-label="' . $this->escape(PublicText::text($this->language, 'breadcrumbs')) . '">';
+        $html .= '<a href="' . $this->escape(Security::publicUrl('/', $this->publicBasePath)) . '">' . $this->escape(PublicText::text($this->language, 'home')) . '</a>';
         $html .= ' <span aria-hidden="true">/</span> ';
-        $html .= '<span>検索</span>';
+        $html .= '<span>' . $this->escape(PublicText::text($this->language, 'search')) . '</span>';
         $html .= '</nav>';
 
         return $html;
@@ -121,9 +123,9 @@ final class SearchIndex
         $action = Security::publicUrl('/search/', $this->publicBasePath);
 
         return '<form action="' . $this->escape($action) . '" method="get" class="search-form">'
-            . '<label for="search-q">検索語</label>'
-            . '<input id="search-q" type="search" name="q" value="' . $this->escape($query) . '">'
-            . '<button type="submit">検索</button>'
+            . '<label for="search-q">' . $this->escape(PublicText::text($this->language, 'search_label')) . '</label>'
+            . '<input id="search-q" type="search" name="q" placeholder="' . $this->escape(PublicText::text($this->language, 'search_placeholder')) . '" value="' . $this->escape($query) . '">'
+            . '<button type="submit">' . $this->escape(PublicText::text($this->language, 'search')) . '</button>'
             . '</form>';
     }
 

@@ -8,11 +8,13 @@ final class TagIndex
 {
     private array $pages;
     private string $publicBasePath;
+    private string $language;
     private array $tags = [];
 
-    public function __construct(array $pages, string $publicBasePath = '')
+    public function __construct(array $pages, string $publicBasePath = '', string $language = 'ja')
     {
         $this->publicBasePath = $publicBasePath;
+        $this->language = LanguageTag::fallback($language);
         $this->pages = array_values(array_filter($pages, function ($page): bool {
             return is_array($page) && empty($page['draft']);
         }));
@@ -27,7 +29,7 @@ final class TagIndex
             return '';
         }
 
-        $html = '<footer class="page-tags" aria-label="タグ">';
+        $html = '<footer class="page-tags" aria-label="' . $this->escape(PublicText::text($this->language, 'tag')) . '">';
         foreach ($tags as $tag) {
             $html .= '<a href="' . $this->escape($this->tagUrl($tag)) . '" class="tag-link">' . $this->escape($tag) . '</a>';
         }
@@ -39,7 +41,7 @@ final class TagIndex
     public function indexHtml(): string
     {
         if ($this->tags === []) {
-            return '<section class="tag-index"><p>タグはまだありません。</p></section>';
+            return '<section class="tag-index"><p>' . $this->escape(PublicText::text($this->language, 'tags_empty')) . '</p></section>';
         }
 
         $html = '<section class="tag-index"><ul>';
@@ -72,7 +74,7 @@ final class TagIndex
     {
         $pages = $this->pagesForTag($tag);
         if ($pages === []) {
-            return '<section class="tag-page"><p>このタグのページはありません。</p></section>';
+            return '<section class="tag-page"><p>' . $this->escape(PublicText::text($this->language, 'tag_page_empty')) . '</p></section>';
         }
 
         usort($pages, [$this, 'comparePages']);
@@ -112,14 +114,14 @@ final class TagIndex
 
     public function breadcrumbs(?string $tag = null): string
     {
-        $html = '<nav class="breadcrumbs" aria-label="パンくず">';
-        $html .= '<a href="' . $this->escape(Security::publicUrl('/', $this->publicBasePath)) . '">Home</a>';
+        $html = '<nav class="breadcrumbs" aria-label="' . $this->escape(PublicText::text($this->language, 'breadcrumbs')) . '">';
+        $html .= '<a href="' . $this->escape(Security::publicUrl('/', $this->publicBasePath)) . '">' . $this->escape(PublicText::text($this->language, 'home')) . '</a>';
         $html .= ' <span aria-hidden="true">/</span> ';
 
         if ($tag === null) {
-            $html .= '<span>タグ一覧</span>';
+            $html .= '<span>' . $this->escape(PublicText::text($this->language, 'tags')) . '</span>';
         } else {
-            $html .= '<a href="' . $this->escape(Security::publicUrl('/tags/', $this->publicBasePath)) . '">タグ一覧</a>';
+            $html .= '<a href="' . $this->escape(Security::publicUrl('/tags/', $this->publicBasePath)) . '">' . $this->escape(PublicText::text($this->language, 'tags')) . '</a>';
             $html .= ' <span aria-hidden="true">/</span> ';
             $html .= '<span>' . $this->escape($tag) . '</span>';
         }

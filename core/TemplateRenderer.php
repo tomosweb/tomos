@@ -164,6 +164,7 @@ final class TemplateRenderer
         $site = $this->config['site'];
         $site['language'] = LanguageTag::fallback($site['language'] ?? null);
         $page['language'] = LanguageTag::fallback($page['language'] ?? null, $site['language']);
+        $page['direction'] = LanguageTag::direction($page['language']);
         $site['base_path'] = Security::normalizeBasePath($basePath);
         $site['public_base_path'] = Security::normalizeBasePath($publicBasePath);
         $site['home_url'] = Security::publicUrl('/', $publicBasePath);
@@ -242,6 +243,7 @@ final class TemplateRenderer
                 $publicBasePath
             ),
         ], $this->themeSettings->templateContext($publicBasePath));
+        $theme['text'] = PublicText::catalog($page['language']);
         $home = [
             'has_news' => false,
             'news_items' => [],
