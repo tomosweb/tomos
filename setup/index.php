@@ -295,8 +295,6 @@ function renderThemeChoices(array $themes, string $selectedTheme): void
         if (!$valid) {
             echo '<p class="theme-note">このテーマは選択できません。</p>';
             renderThemeProblems($result['errors'] ?? []);
-        } elseif (!empty($result['warnings'])) {
-            renderThemeProblems($result['warnings'], '注意');
         }
 
         if ($valid) {

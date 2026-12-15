@@ -144,13 +144,6 @@ html,body{width:100%;overflow-x:hidden}body{background:var(--bg);color:var(--tex
         if ($isUpdate) {
             echo '<div class="notice">同じテーマIDが既にインストールされています。既存テーマを新しいZIPの内容へ置き換えます。サイト固有のtheme-settings.php、theme-assets/、content/は更新対象ではありません。</div>';
         }
-        if (!empty($summary['warnings']) && is_array($summary['warnings'])) {
-            echo '<div class="notice"><strong>注意</strong><ul>';
-            foreach ($summary['warnings'] as $warning) {
-                echo '<li>' . e((string) $warning) . '</li>';
-            }
-            echo '</ul></div>';
-        }
         echo '<form method="post" action="' . e($confirmUrl) . '">';
         echo '<input type="hidden" name="_token" value="' . e($token) . '">';
         echo '<div class="actions"><button type="submit">' . ($isUpdate ? 'このテーマを更新する' : 'このテーマを追加する') . '</button><a class="button secondary" href="' . e($addUrl) . '">選び直す</a></div></form>';

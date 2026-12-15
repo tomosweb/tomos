@@ -106,13 +106,6 @@ label{color:var(--tomos-text);display:block;font-weight:700}input[type=radio]{ac
         if ((string) ($theme['author'] ?? '') !== '') {
             echo '<p class="hint">作者: ' . e((string) $theme['author']) . '</p>';
         }
-        if (!empty($theme['warnings'])) {
-            echo '<div class="notice"><strong>注意</strong><ul>';
-            foreach ($theme['warnings'] as $warning) {
-                echo '<li>' . e((string) $warning) . '</li>';
-            }
-            echo '</ul></div>';
-        }
         if (!$valid && !empty($theme['errors'])) {
             echo '<ul>';
             foreach ($theme['errors'] as $error) {
