@@ -5,8 +5,6 @@ declare(strict_types=1);
 require_once dirname(__DIR__) . '/core/Security.php';
 require_once dirname(__DIR__) . '/core/ThemeSettings.php';
 require_once dirname(__DIR__) . '/core/PageSorter.php';
-require_once dirname(__DIR__) . '/core/LanguageTag.php';
-require_once dirname(__DIR__) . '/core/PublicText.php';
 require_once dirname(__DIR__) . '/core/NavigationBuilder.php';
 
 use Tomos\NavigationBuilder;

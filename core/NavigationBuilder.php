@@ -133,7 +133,7 @@ final class NavigationBuilder
         }
 
         $resolvedByPath = $this->navigationItemsByPath($this->resolvedPrimaryItems($this->autoPrimaryItems($pages, $currentUrl)));
-        $homeLabel = $resolvedByPath[$this->navigationKey('/')]['label'] ?? PublicText::text($this->language, 'nav_home');
+        $homeLabel = $resolvedByPath[$this->navigationKey('/')]['label'] ?? PublicText::text($this->language, 'home');
         $html = '<nav class="breadcrumbs" aria-label="' . $this->escape(PublicText::text($this->language, 'breadcrumbs')) . '">';
         $html .= '<a href="' . $this->escape(Security::publicUrl('/', $this->publicBasePath)) . '">' . $this->escape((string) $homeLabel) . '</a>';
 
@@ -464,7 +464,7 @@ final class NavigationBuilder
     {
         $items = [
             $this->primaryLinkItem('/', PublicText::text($this->language, 'home'), 'home', $currentUrl, '', false, true),
-            $this->primaryLinkItem('/about', PublicText::text($this->language, 'nav_about'), 'about', $currentUrl),
+            $this->primaryLinkItem('/about', PublicText::text($this->language, 'about'), 'about', $currentUrl),
         ];
 
         foreach ($this->firstLevelFolders($pages) as $folder) {
@@ -480,8 +480,8 @@ final class NavigationBuilder
             ];
         }
 
-        $items[] = $this->primaryLinkItem('/search/', PublicText::text($this->language, 'nav_search'), 'search', $currentUrl);
-        $items[] = $this->primaryLinkItem('/tags/', PublicText::text($this->language, 'nav_tags'), 'tags', $currentUrl);
+        $items[] = $this->primaryLinkItem('/search/', 'Search', 'search', $currentUrl);
+        $items[] = $this->primaryLinkItem('/tags/', 'Tags', 'tags', $currentUrl);
         if ($includeFeed) {
             $items[] = [
                 'label' => 'RSS',
