@@ -36,4 +36,4 @@ foreach ([
     membersUpdatePathCheck(!$method->invoke($service, $path), 'runtime updater must reject non-entrypoint Members paths: ' . $path);
 }
 
-echo "members_update_path_check: OK\\n";
+echo "members_update_path_check: OK\n";
