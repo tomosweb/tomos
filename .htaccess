@@ -42,6 +42,9 @@ RewriteRule ^oauth-client-metadata\.json$ oauth-client-metadata.json.php [L]
 RewriteRule ^\.well-known/tomos-bluesky-jwks\.json$ tomos-bluesky-jwks.json.php [L]
 # END TOMOS MANAGED OAUTH
 
+# Route content media through Core so article visibility applies to direct URLs.
+RewriteRule ^content/(.+\.(?:jpe?g|png|gif|webp|avif|pdf|mp4|webm|mp3|ogg|zip))$ index.php?__tomos_member_asset=$1 [END,QSA,NC]
+
 # `/post/site-settings.php` is the canonical Site Settings entrypoint.
 # Keep the former directory URL only as a compatibility redirect so normal
 # Tomos Post navigation never depends on shared-hosting DirectoryIndex behavior.
