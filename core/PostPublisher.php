@@ -34,6 +34,7 @@ final class PostPublisher
     private array $site;
     private string $imageDiagnosticLogPath;
     private ?array $freshImageReferenceIndex = null;
+    private array $config;
 
     public function __construct(
         string $contentDir,
@@ -42,7 +43,8 @@ final class PostPublisher
         bool $htmlCacheEnabled,
         bool $includeDrafts,
         array $site,
-        string $imageDiagnosticLogPath = ''
+        string $imageDiagnosticLogPath = '',
+        array $config = []
     ) {
         $this->contentDir = $contentDir;
         $this->cacheDir = $cacheDir;
@@ -51,6 +53,7 @@ final class PostPublisher
         $this->includeDrafts = $includeDrafts;
         $this->site = $site;
         $this->imageDiagnosticLogPath = $imageDiagnosticLogPath;
+        $this->config = $config;
     }
 
     /**
@@ -60,52 +63,95 @@ final class PostPublisher
      */
     public function publishNew(string $targetPath, string $content, array $images, string $folder, bool $addInitialPublishedMetadata = true): PostPublishResult
     {
-        $imageSave = $this->saveImages($images, $folder);
-        if ($imageSave['error'] !== '') {
-            return new PostPublishResult(false, [$imageSave['error']]);
-        }
-
         if ($addInitialPublishedMetadata) {
             $content = $this->withInitialPublishedMetadata($content);
         }
-        $saveError = $this->writeNewFile($targetPath, $content);
-        if ($saveError !== '') {
-            $rollbackOk = $this->rollbackImageChanges($imageSave['created'], $imageSave['replaced']);
-            $errors = [$saveError];
-            if (!$rollbackOk) {
-                $errors[] = '画像の自動復元を完了できませんでした。管理者による確認が必要です。';
-            }
-            return new PostPublishResult(false, $errors);
-        }
-
-        $warnings = array_merge($imageSave['warnings'], $this->commitImageChanges($imageSave['replaced']));
-        return new PostPublishResult(true, [], array_values(array_unique($warnings)));
+        return $this->saveArticle($targetPath, $content, $images, $folder, false);
     }
 
-    /**
-     * Replace an existing Markdown file and save its already-prepared images.
-     *
-     * @param array<string,string> $images
-     */
+    /** @param array<string,string> $images */
     public function updateExisting(string $targetPath, string $content, array $images, string $folder): PostPublishResult
     {
-        $imageSave = $this->saveImages($images, $folder);
-        if ($imageSave['error'] !== '') {
-            return new PostPublishResult(false, [$imageSave['error']]);
-        }
+        return $this->saveArticle($targetPath, $content, $images, $folder, true);
+    }
 
-        $replaceError = $this->replaceFileSafely($targetPath, $content);
-        if ($replaceError !== '') {
-            $rollbackOk = $this->rollbackImageChanges($imageSave['created'], $imageSave['replaced']);
-            $errors = [$replaceError];
-            if (!$rollbackOk) {
-                $errors[] = '画像の自動復元を完了できませんでした。管理者による確認が必要です。';
+    /** @param array<string,string> $images */
+    private function saveArticle(string $targetPath, string $content, array $images, string $folder, bool $replace): PostPublishResult
+    {
+        $store = null;
+        $lock = null;
+        $created = [];
+        try {
+            $metadata = $this->frontMatterParser->parse($content)['metadata'];
+            $siteVisibility = MembersAccessPolicy::siteVisibility($this->config['members']['site_visibility'] ?? null);
+            $restricted = ($metadata['visibility'] ?? $siteVisibility) !== MembersAccessPolicy::PUBLIC
+                || $siteVisibility !== MembersAccessPolicy::PUBLIC;
+            if (MembersPrivateAttachments::available($this->config) || ($restricted && $images !== [])) {
+                $store = new MembersPrivateAttachments($this->config, (string) ($_SERVER['DOCUMENT_ROOT'] ?? ''));
+                $lock = $store->lock();
             }
-            return new PostPublishResult(false, $errors);
-        }
+            if ($restricted) {
+                if ($replace) {
+                    $previous = @file_get_contents($targetPath);
+                    if (!is_string($previous)) {
+                        throw new \RuntimeException('Could not inspect the previous article attachments.');
+                    }
+                    if (MembersPrivateAttachments::localMediaReferences($previous, (string) ($this->site['url'] ?? '')) !== []) {
+                        throw new \RuntimeException('Migrate the previous local attachments before narrowing this article.');
+                    }
+                }
+                $references = MembersPrivateAttachments::localMediaReferences($content, (string) ($this->site['url'] ?? ''));
+                $rewrites = [];
+                foreach ($references as $reference) {
+                    $path = (string) parse_url($reference, PHP_URL_PATH);
+                    if (isset($images[basename($path)]) && $reference === 'images/' . basename($path) && $store !== null) {
+                        $article = ($folder === '' ? '' : $folder . '/') . basename($targetPath);
+                        $id = $store->store($article, $images[basename($path)], pathinfo($path, PATHINFO_EXTENSION), true);
+                        $created[] = $id;
+                        $rewrites[$reference] = MembersPrivateAttachments::reference($id);
+                    } else {
+                        throw new \RuntimeException('Migrate legacy local attachments before saving this restricted article.');
+                    }
+                }
+                if (count($rewrites) !== count($images)) {
+                    throw new \RuntimeException('Private uploads must match references in the article.');
+                }
+                $content = MembersPrivateAttachments::replaceReferences(
+                    $content,
+                    static fn (string $reference): string => $rewrites[$reference] ?? $reference
+                );
+                if (MembersPrivateAttachments::localMediaReferences($content, (string) ($this->site['url'] ?? '')) !== []) {
+                    throw new \RuntimeException('An attachment uses unsupported legacy markup.');
+                }
+                $images = [];
+            }
 
-        $warnings = array_merge($imageSave['warnings'], $this->commitImageChanges($imageSave['replaced']));
-        return new PostPublishResult(true, [], array_values(array_unique($warnings)));
+            $imageSave = $this->saveImages($images, $folder);
+            if ($imageSave['error'] !== '') {
+                return new PostPublishResult(false, [$imageSave['error']]);
+            }
+            $error = $replace ? $this->replaceFileSafely($targetPath, $content) : $this->writeNewFile($targetPath, $content);
+            if ($error !== '') {
+                $errors = [$error];
+                if (!$this->rollbackImageChanges($imageSave['created'], $imageSave['replaced'])) {
+                    $errors[] = '画像の自動復元を完了できませんでした。管理者による確認が必要です。';
+                }
+                return new PostPublishResult(false, $errors);
+            }
+
+            $created = [];
+            $warnings = array_merge($imageSave['warnings'], $this->commitImageChanges($imageSave['replaced']));
+            return new PostPublishResult(true, [], array_values(array_unique($warnings)));
+        } catch (\RuntimeException $error) {
+            return new PostPublishResult(false, ['限定添付を安全に保存できません。保管先または添付の移行状態を確認してください。']);
+        } finally {
+            foreach ($created as $id) {
+                $store->discard($id);
+            }
+            if (is_resource($lock)) {
+                fclose($lock);
+            }
+        }
     }
 
     /**

@@ -24,6 +24,23 @@ if (!is_file($configPath)) {
 $config = require $configPath;
 
 try {
+    // Apache forwards missing endpoint files to this entry point.
+    $requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+    if (is_string($requestPath) && strpos($requestPath, '/members/') !== false) {
+        $membersEndpoints = [
+            '/members/login/' => 'login.php',
+            '/members/login/index.php' => 'login.php',
+            '/members/auth/callback/' => 'callback.php',
+            '/members/auth/callback/index.php' => 'callback.php',
+            '/members/oauth-client-metadata.json.php' => 'client-metadata.php',
+        ];
+        foreach ($membersEndpoints as $publicPath => $handler) {
+            if ($requestPath === Tomos\MembersSession::publicPath($config, $publicPath)) {
+                require __DIR__ . '/core/members-endpoints/' . $handler;
+                exit;
+            }
+        }
+    }
     Tomos\PublicMetadataFreshener::ensure($config);
     $app = new Tomos\App($config);
     $app->run($_SERVER['REQUEST_URI'] ?? '/');
