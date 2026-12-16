@@ -6,6 +6,7 @@ namespace Tomos;
 
 foreach ([
     'Security' => 'Security.php',
+    'MembersPrivateAttachments' => 'MembersPrivateAttachments.php',
     'MembersAccessPolicy' => 'MembersAccessPolicy.php',
     'MembersArticleVisibility' => 'MembersArticleVisibility.php',
     'FrontMatterParser' => 'FrontMatterParser.php',
@@ -151,7 +152,9 @@ final class PostUpload
         $this->htmlCacheEnabled = (bool) ($config['features']['html_cache'] ?? false);
         $this->includeDrafts = (bool) ($config['metadata']['include_drafts'] ?? false);
         $this->frontMatterParser = new FrontMatterParser();
-        $tempStore = new PostUploadTempStore($this->cacheDir);
+        $tempStore = new PostUploadTempStore(
+            MembersPrivateAttachments::stagingRoot($config, $this->cacheDir)
+        );
         $this->editableMarkdown = new PostEditableMarkdown($config, $rootDir);
         $this->submissionPreparer = new PostSubmissionPreparer($this->editableMarkdown);
         $this->inbox = new PostInbox($config, $rootDir);
@@ -170,7 +173,8 @@ final class PostUpload
             $this->htmlCacheEnabled,
             $this->includeDrafts,
             $this->site,
-            rtrim($rootDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'storage' . DIRECTORY_SEPARATOR . 'image-processing-diagnostics.log'
+            rtrim($rootDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'storage' . DIRECTORY_SEPARATOR . 'image-processing-diagnostics.log',
+            $config
         );
         if ($socialProvider === null) {
             try {

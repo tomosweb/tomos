@@ -164,6 +164,12 @@ final class SeoMetadata
             return $defaultSocialImageUrl;
         }
 
+        if (strpos($target, '/index.php?__tomos_private_asset=') === 0 && MembersPrivateAttachments::isReference($target)) {
+            return $siteUrl === null
+                ? Security::publicUrl($target, $publicBasePath)
+                : Security::absolutePublicUrl($siteUrl, $target, $publicBasePath);
+        }
+
         $scheme = parse_url($target, PHP_URL_SCHEME);
         if (is_string($scheme) && in_array(strtolower($scheme), ['http', 'https'], true)) {
             return self::validExternalImageUrl($target) ? $target : $defaultSocialImageUrl;

@@ -109,6 +109,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET'
     }
 }
 
+$draftAsset = $_GET['preview_draft_asset'] ?? null;
+if ($draftAsset !== null) {
+    if (empty($_SESSION['tomos_post_authenticated'])) {
+        http_response_code(403);
+        header('Cache-Control: no-store, private');
+        exit;
+    }
+    (new Tomos\MembersAssetAccess($config))->servePrivate($draftAsset, true);
+    exit;
+}
+
 $inboxPreviewPath = trim((string) ($_GET['preview_inbox'] ?? ''));
 $inboxDownloadPath = trim((string) ($_GET['download_inbox_markdown'] ?? ($_GET['download_inbox'] ?? '')));
 $postDraftPreviewPath = trim((string) ($_GET['preview_draft'] ?? ''));
@@ -140,6 +151,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($inboxPreviewPath !== '' || $inboxD
 
     try {
         $preview = (new Tomos\PostInboxPreview($config, $rootDir))->render($read->content, $read->fileName, $isPostDraft ? $read->path : $read->fileName);
+        if ($isPostDraft) {
+            $base = (string) (($config['site']['public_base_path'] ?? '') ?: ($config['site']['base_path'] ?? ''));
+            $preview = str_replace(
+                Tomos\Security::publicUrl('/index.php?__tomos_private_asset=', $base),
+                Tomos\Security::publicUrl('/post/?preview_draft_asset=', $base),
+                $preview
+            );
+        }
     } catch (Throwable $exception) {
         http_response_code(500);
         header('Cache-Control: no-store, private');
@@ -176,10 +195,14 @@ if ($postApi !== '' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         jsonResponse(['ok' => false, 'message' => 'Tomosの更新ファイルが揃っていません。配布ファイルをすべてアップロードしてください。'], 503);
     }
     $cacheDir = (string) (($config['paths']['cache_dir'] ?? '') ?: ($rootDir . DIRECTORY_SEPARATOR . 'cache'));
-    $sessionStore = new Tomos\PostImageUploadSessionStore(
-        $cacheDir,
-        $rootDir . DIRECTORY_SEPARATOR . 'storage' . DIRECTORY_SEPARATOR . 'image-processing-diagnostics.log'
-    );
+    try {
+        $sessionStore = new Tomos\PostImageUploadSessionStore(
+            Tomos\MembersPrivateAttachments::stagingRoot($config, $cacheDir),
+            $rootDir . DIRECTORY_SEPARATOR . 'storage' . DIRECTORY_SEPARATOR . 'image-processing-diagnostics.log'
+        );
+    } catch (RuntimeException $exception) {
+        jsonResponse(['ok' => false, 'message' => '画像の一時保管先を安全に確認できませんでした。'], 503);
+    }
     if ($postApi === 'start') {
         $authWarnings = [];
         $authError = authenticatePostRequest($authRemember, $config, $rootDir, $postPasswordHash, $authWarnings);
@@ -466,7 +489,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } elseif ($action === 'finalize_staged_upload') {
                 $cacheDir = (string) (($config['paths']['cache_dir'] ?? '') ?: ($rootDir . DIRECTORY_SEPARATOR . 'cache'));
                 $sessionStore = new Tomos\PostImageUploadSessionStore(
-                    $cacheDir,
+                    Tomos\MembersPrivateAttachments::stagingRoot($config, $cacheDir),
                     $rootDir . DIRECTORY_SEPARATOR . 'storage' . DIRECTORY_SEPARATOR . 'image-processing-diagnostics.log'
                 );
                 $uploadSessionId = (string) ($_POST['upload_session_id'] ?? '');

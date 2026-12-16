@@ -100,6 +100,9 @@ final class ImageEmbedParser
     private function resolveImage(string $target, string $currentPagePath): ?string
     {
         $target = trim($target);
+        if (preg_match('~\A/index\.php\?__tomos_private_asset=[a-f0-9]{32}\z~', $target) === 1) {
+            return Security::publicUrl($target, $this->publicBasePath);
+        }
         if (!$this->isSafeImageTarget($target)) {
             return null;
         }

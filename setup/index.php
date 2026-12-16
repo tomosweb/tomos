@@ -33,6 +33,7 @@ if ($configExists) {
 $checks = Tomos\SetupGuard::environmentChecks($rootDir);
 $errors = [];
 $completed = false;
+$membersNotice = '';
 $postPassword = '';
 $detectedUrl = null;
 $setupUrlError = '';
@@ -86,6 +87,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors = array_merge($errors, $validationErrors);
 
         if ($errors === []) {
+            try {
+                // Check and prepare the private store before activating setup.
+                // Failure does not block installation; restricted Members content
+                // stays unavailable until the store can be prepared in Update.
+                Tomos\MembersPrivateAttachments::provision($newConfig, (string) ($_SERVER['DOCUMENT_ROOT'] ?? ''));
+            } catch (Throwable $exception) {
+                $membersNotice = '限定添付の保管先を準備できなかったため、限定記事の機能は停止しています。理由: ' . $exception->getMessage()
+                    . ' Tomos Update の「限定添付」から再確認できます。';
+            }
             if (Tomos\ConfigWriter::write($configPath, $newConfig, $rootDir)) {
                 $config = $newConfig;
                 $completed = true;
@@ -98,10 +108,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-renderPage($completed ? 'セットアップが完了しました' : 'Tomos セットアップ', $config, $checks, $errors, false, $completed, $postPassword, $setupUrlError, $detectedUrl);
+renderPage($completed ? 'セットアップが完了しました' : 'Tomos セットアップ', $config, $checks, $errors, false, $completed, $postPassword, $setupUrlError, $detectedUrl, $membersNotice);
 
 /** @param array{site_url:string,base_path:string}|null $detectedUrl */
-function renderPage(string $title, array $config, array $checks, array $errors, bool $disabled, bool $completed, string $postPassword = '', string $setupUrlError = '', ?array $detectedUrl = null): void
+function renderPage(string $title, array $config, array $checks, array $errors, bool $disabled, bool $completed, string $postPassword = '', string $setupUrlError = '', ?array $detectedUrl = null, string $membersNotice = ''): void
 {
     header('Content-Type: text/html; charset=utf-8');
     $site = $config['site'] ?? [];
@@ -144,6 +154,9 @@ code{background:#f1f1ee;border-radius:4px;padding:0.1rem 0.25rem}
 
     if ($completed) {
         echo '<div class="success"><p>セットアップが完了しました。</p>';
+        if ($membersNotice !== '') {
+            echo '<p role="status">' . e($membersNotice) . '</p>';
+        }
         if ($postPassword !== '') {
             echo '<p>管理用合言葉を作成しました。</p>';
             echo '<p>この合言葉は、Tomos Writeなどで作成した記事ファイルの投稿、投稿の取り下げ、trash整理、テーマ切り替えに必要です。あとから画面では確認できません。安全な場所に控えてください。</p>';

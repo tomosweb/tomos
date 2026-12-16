@@ -59,8 +59,19 @@ final class MembersAccessGate
             return true;
         }
 
+        // Restricted content remains unavailable until a safe private asset store
+        // is present. This lets installation/update continue while keeping the
+        // Members feature fail-closed on hosts that cannot provision storage.
+        if (!class_exists(MembersPrivateAttachments::class) || !MembersPrivateAttachments::available($this->config)) {
+            return false;
+        }
+
         $identity = $this->currentIdentity();
-        if ($identity === null || !MembersSession::validDid($this->ownerDid)) {
+        if ($identity === null) {
+            return false;
+        }
+        if (!MembersSession::validDid($this->ownerDid)) {
+            error_log('Tomos Members relationship: owner_unconfigured_or_invalid');
             return false;
         }
 

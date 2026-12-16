@@ -146,4 +146,7 @@ core/members-endpoints/callback.php
 core/MembersRelationshipResolver.php
 core/MembersAccessGate.php
 core/MembersAssetAccess.php
+core/MembersPrivateAttachments.php
+core/MembersAttachmentMigration.php
+post/members-attachments.php
 core/MembersSiteVisibilityManager.php

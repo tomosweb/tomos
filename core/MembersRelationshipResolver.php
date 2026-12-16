@@ -10,13 +10,16 @@ final class MembersRelationshipResolver
 
     private string $cacheDir;
     private BlueskyOAuthHttpClient $http;
+    /** @var callable|null */
+    private $httpGet;
 
-    public function __construct(string $cacheDir, ?BlueskyOAuthHttpClient $http = null)
+    public function __construct(string $cacheDir, ?BlueskyOAuthHttpClient $http = null, ?callable $httpGet = null)
     {
         $this->cacheDir = rtrim($cacheDir, DIRECTORY_SEPARATOR)
             . DIRECTORY_SEPARATOR . 'index'
-            . DIRECTORY_SEPARATOR . 'members-relationships';
+            . DIRECTORY_SEPARATOR . 'members-relationships-v2';
         $this->http = $http ?? new BlueskyOAuthHttpClient();
+        $this->httpGet = $httpGet;
     }
 
     /**
@@ -34,34 +37,42 @@ final class MembersRelationshipResolver
             return $cached;
         }
 
-        $query = http_build_query(
-            ['actor' => $viewerDid, 'others' => [$ownerDid]],
-            '',
-            '&',
-            PHP_QUERY_RFC3986
-        );
-        $url = 'https://public.api.bsky.app/xrpc/app.bsky.graph.getRelationships?' . $query;
+        try {
+            $url = self::requestUrl($viewerDid, $ownerDid);
+            $response = $this->httpGet === null
+                ? $this->http->get($url, ['Accept: application/json'])
+                : ($this->httpGet)($url, ['Accept: application/json']);
+        } catch (\Throwable $exception) {
+            error_log('Tomos Members relationship: transport_error');
+            return null;
+        }
+        if ($response->status !== 200) {
+            error_log('Tomos Members relationship: upstream_http_' . $response->status);
+            return null;
+        }
 
         try {
-            $response = $this->http->get($url, ['Accept: application/json']);
-            if ($response->status !== 200) {
-                return null;
-            }
             $payload = $this->http->json($response);
         } catch (\Throwable $exception) {
+            error_log('Tomos Members relationship: invalid_json');
             return null;
         }
 
-        if (!is_array($payload)) {
-            return null;
-        }
         $relationship = self::parseRelationship($viewerDid, $ownerDid, $payload);
         if ($relationship === null) {
+            error_log('Tomos Members relationship: unverified_subjects');
             return null;
         }
         $relationship['checked_at'] = time();
         $this->writeCache($path, $relationship);
         return $relationship;
+    }
+
+    public static function requestUrl(string $viewerDid, string $ownerDid): string
+    {
+        // XRPC encodes array values by repeating the parameter name, without PHP's indexed suffix.
+        return 'https://public.api.bsky.app/xrpc/app.bsky.graph.getRelationships?'
+            . http_build_query(['actor' => $viewerDid, 'others' => $ownerDid], '', '&', PHP_QUERY_RFC3986);
     }
 
     /**
@@ -88,12 +99,43 @@ final class MembersRelationshipResolver
             return null;
         }
 
+        foreach (['blocking', 'blockedBy', 'blockingByList', 'blockedByList'] as $field) {
+            if (array_key_exists($field, $relationship)) {
+                if (!is_string($relationship[$field]) || trim($relationship[$field]) === '') {
+                    return null;
+                }
+                return ['viewer_follows_owner' => false, 'owner_follows_viewer' => false];
+            }
+        }
+
+        $viewerFollowsOwner = self::hasFollowEdge($relationship, 'following', $viewerDid);
+        $ownerFollowsViewer = self::hasFollowEdge($relationship, 'followedBy', $ownerDid);
+        if ($viewerFollowsOwner === null || $ownerFollowsViewer === null) {
+            return null;
+        }
+
         return [
-            'viewer_follows_owner' => is_string($relationship['following'] ?? null)
-                && trim((string) $relationship['following']) !== '',
-            'owner_follows_viewer' => is_string($relationship['followedBy'] ?? null)
-                && trim((string) $relationship['followedBy']) !== '',
+            'viewer_follows_owner' => $viewerFollowsOwner,
+            'owner_follows_viewer' => $ownerFollowsViewer,
         ];
+    }
+
+    /** @param array<string,mixed> $relationship */
+    private static function hasFollowEdge(array $relationship, string $field, string $subjectDid): ?bool
+    {
+        if (!array_key_exists($field, $relationship)) {
+            return false;
+        }
+        $uri = $relationship[$field];
+        if (!is_string($uri)) {
+            return null;
+        }
+        $prefix = 'at://' . $subjectDid . '/app.bsky.graph.follow/';
+        if (strpos($uri, $prefix) !== 0) {
+            return null;
+        }
+        $rkey = substr($uri, strlen($prefix));
+        return preg_match('/\A[A-Za-z0-9._~:-]{1,512}\z/', $rkey) === 1 ? true : null;
     }
 
     private function cachePath(string $viewerDid, string $ownerDid): string

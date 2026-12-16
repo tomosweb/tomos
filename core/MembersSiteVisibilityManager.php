@@ -67,6 +67,9 @@ final class MembersSiteVisibilityManager
             if (!is_string($original)) {
                 return ['ok' => false, 'count' => 0, 'error' => '対象記事を読み込めませんでした。'];
             }
+            if (MembersPrivateAttachments::localMediaReferences($original, (string) ($config['site']['url'] ?? '')) !== []) {
+                return ['ok' => false, 'count' => 0, 'error' => '公開範囲を変更する前に、このサイトの添付ファイルを限定保管先へ移行してください。'];
+            }
             $updated = MembersArticleVisibility::set($original, $target);
             if (!is_string($updated)) {
                 return ['ok' => false, 'count' => 0, 'error' => 'Front Matterを安全に更新できない記事があるため、変更を中止しました。'];

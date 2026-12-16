@@ -26,6 +26,37 @@ final class MembersAssetAccess
         $this->publicBasePath = (string) (($site['public_base_path'] ?? '') ?: ($site['base_path'] ?? ''));
     }
 
+    /** @param mixed $id */
+    public function servePrivate($id, bool $authenticatedDraftPreview = false): void
+    {
+        if (!is_string($id) || !in_array($_SERVER['REQUEST_METHOD'] ?? '', ['GET', 'HEAD'], true)) {
+            $this->notFound();
+            return;
+        }
+
+        try {
+            $store = new MembersPrivateAttachments($this->config, (string) ($_SERVER['DOCUMENT_ROOT'] ?? ''));
+            $resource = $authenticatedDraftPreview
+                ? $store->draftPreviewFile($id)
+                : $store->authorizedFile($id, new MembersAccessGate($this->config));
+        } catch (\Throwable $error) {
+            $resource = null;
+        }
+        if ($resource === null) {
+            $this->notFound();
+            return;
+        }
+
+        header('Content-Type: ' . $resource['mime']);
+        header('Content-Length: ' . (string) filesize($resource['file']));
+        header('Content-Disposition: inline');
+        header('Cache-Control: private, no-store, max-age=0');
+        header('X-Content-Type-Options: nosniff');
+        if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+            readfile($resource['file']);
+        }
+    }
+
     public function serve(string $relativePath): void
     {
         $relativePath = rawurldecode(str_replace('\\', '/', $relativePath));
@@ -165,6 +196,7 @@ final class MembersAssetAccess
     private function notFound(): void
     {
         http_response_code(404);
+        header('Cache-Control: private, no-store, max-age=0');
         header('Content-Type: text/plain; charset=utf-8');
         echo 'Not Found';
     }

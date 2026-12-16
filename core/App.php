@@ -26,6 +26,11 @@ final class App
     {
         $this->applyRuntimeSettings();
         $this->sendSecurityHeaders();
+        $privateAsset = $_GET['__tomos_private_asset'] ?? null;
+        if ($privateAsset !== null) {
+            (new MembersAssetAccess($this->config))->servePrivate($privateAsset);
+            return;
+        }
         $assetRequest = $_GET['__tomos_member_asset'] ?? null;
         if (is_string($assetRequest) && $assetRequest !== '') {
             (new MembersAssetAccess($this->config))->serve($assetRequest);

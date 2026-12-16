@@ -50,7 +50,13 @@ function tomosPostIcon(string $name, string $class = 'ui-icon'): string
 /** Render the quiet, shared return link used at the foot of Post screens. */
 function tomosPostReturnLink(string $url, string $label = 'Tomos Postへ戻る'): string
 {
-    return '<footer class="post-return"><a class="back-link" href="'
+    $attachmentLink = '';
+    if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === dirname(__DIR__) . '/update/index.php') {
+        $base = preg_replace('~/post/[^/]*$~', '', $url);
+        $attachmentLink = '<a class="back-link" href="' . htmlspecialchars($base . '/post/members-attachments.php', ENT_QUOTES, 'UTF-8')
+            . '">限定添付</a> ';
+    }
+    return '<footer class="post-return">' . $attachmentLink . '<a class="back-link" href="'
         . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '">'
         . tomosPostIcon('back') . '<span>'
         . htmlspecialchars($label, ENT_QUOTES, 'UTF-8')
