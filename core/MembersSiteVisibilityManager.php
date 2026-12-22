@@ -29,6 +29,24 @@ final class MembersSiteVisibilityManager
         return ['ok' => true, 'count' => $count, 'error' => ''];
     }
 
+    /** Serialize site-level visibility changes and regular article saves, even before a private store exists. */
+    public static function acquireWriteLock(string $cacheDir)
+    {
+        $directory = rtrim($cacheDir, DIRECTORY_SEPARATOR) . '/index';
+        if (!is_dir($directory) && !@mkdir($directory, 0775, true) && !is_dir($directory)) {
+            throw new \RuntimeException('Could not prepare the publication lock.');
+        }
+        $path = $directory . '/members-publication.lock';
+        $lock = is_link($path) ? false : @fopen($path, 'c+b');
+        if (!is_resource($lock) || !flock($lock, LOCK_EX)) {
+            if (is_resource($lock)) {
+                fclose($lock);
+            }
+            throw new \RuntimeException('Could not acquire the publication lock.');
+        }
+        return $lock;
+    }
+
     public static function narrow(array $config, string $target, ?int $expectedCount = null, ?callable $commitSettings = null): array
     {
         $target = MembersAccessPolicy::normalize($target) ?? '';
@@ -36,13 +54,20 @@ final class MembersSiteVisibilityManager
             return ['ok' => false, 'count' => 0, 'error' => 'サイトの公開範囲が正しくありません。'];
         }
         $cacheDir = (string) (($config['paths']['cache_dir'] ?? '') ?: (dirname(__DIR__) . '/cache'));
+        try {
+            $publicationLock = self::acquireWriteLock($cacheDir);
+        } catch (\Throwable $failure) {
+            return ['ok' => false, 'count' => 0, 'error' => '公開範囲変更の準備ができませんでした。'];
+        }
         $lockDir = rtrim($cacheDir, DIRECTORY_SEPARATOR) . '/index';
         if (!is_dir($lockDir) && !@mkdir($lockDir, 0775, true) && !is_dir($lockDir)) {
+            fclose($publicationLock);
             return ['ok' => false, 'count' => 0, 'error' => '公開範囲変更の準備ができませんでした。'];
         }
         $lockPath = $lockDir . '/members-narrowing.json';
         $lock = @fopen($lockPath, 'x');
         if (!is_resource($lock)) {
+            fclose($publicationLock);
             return ['ok' => false, 'count' => 0, 'error' => '別の公開範囲変更が実行中です。'];
         }
         $record = json_encode(['target' => $target, 'started_at' => time()]);
@@ -51,6 +76,7 @@ final class MembersSiteVisibilityManager
         @chmod($lockPath, 0600);
         if (!$ready) {
             @unlink($lockPath);
+            fclose($publicationLock);
             return ['ok' => false, 'count' => 0, 'error' => '公開範囲変更の準備ができませんでした。'];
         }
         $count = 0;
@@ -100,6 +126,7 @@ final class MembersSiteVisibilityManager
             return ['ok' => false, 'count' => 0, 'error' => '公開範囲を変更できませんでした。添付ファイルの自動保護または設定の保存に失敗しました。再試行しても解決しない場合は管理者にご相談ください。'];
         } finally {
             @unlink($lockPath);
+            fclose($publicationLock);
         }
     }
 

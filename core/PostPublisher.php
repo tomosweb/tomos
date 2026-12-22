@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tomos;
 
 require_once __DIR__ . '/MembersAttachmentMigration.php';
+require_once __DIR__ . '/MembersSiteVisibilityManager.php';
 
 final class PostPublishResult
 {
@@ -82,7 +83,9 @@ final class PostPublisher
     {
         $store = null;
         $lock = null;
+        $publicationLock = null;
         try {
+            $publicationLock = MembersSiteVisibilityManager::acquireWriteLock($this->cacheDir);
             $metadata = $this->frontMatterParser->parse($content)['metadata'];
             $siteVisibility = MembersAccessPolicy::siteVisibility($this->config['members']['site_visibility'] ?? null);
             $restricted = ($metadata['visibility'] ?? $siteVisibility) !== MembersAccessPolicy::PUBLIC
@@ -165,6 +168,9 @@ final class PostPublisher
         } finally {
             if (is_resource($lock)) {
                 fclose($lock);
+            }
+            if (is_resource($publicationLock)) {
+                fclose($publicationLock);
             }
         }
     }
