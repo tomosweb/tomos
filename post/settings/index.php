@@ -117,12 +117,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     : '';
                 $expectedCount = (int) ($_SESSION['tomos_members_narrowing_count'] ?? -1);
                 $expectedTarget = (string) ($_SESSION['tomos_members_narrowing_target'] ?? '');
+                $expectedOwner = (string) ($_SESSION['tomos_members_narrowing_owner'] ?? '');
                 if ($nonce === '' || $postedNonce === '' || !hash_equals($nonce, $postedNonce)
-                    || $expectedCount !== (int) $preview['count'] || $expectedTarget !== $nextVisibility
+                    || $expectedCount !== (int) $preview['count'] || $expectedTarget !== $nextVisibility || $expectedOwner !== (string) ($nextMembers['owner_did'] ?? '')
                 ) {
                     $_SESSION['tomos_members_narrowing_nonce'] = bin2hex(random_bytes(32));
                     $_SESSION['tomos_members_narrowing_count'] = (int) $preview['count'];
                     $_SESSION['tomos_members_narrowing_target'] = $nextVisibility;
+                    $_SESSION['tomos_members_narrowing_owner'] = (string) ($nextMembers['owner_did'] ?? '');
                     $narrowingPreview = [
                         'count' => (int) $preview['count'],
                         'target' => $nextVisibility,
@@ -135,9 +137,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $errors[] = (string) ($narrowed['error'] ?? '記事の一括変更に失敗しました。');
                     } elseif (!Tomos\ConfigWriter::write($configPath, $newConfig, $rootDir)) {
                         $errors[] = '記事は安全側に一括変更しましたが、サイト設定を保存できませんでした。サイト設定からもう一度保存してください。';
-                        unset($_SESSION['tomos_members_narrowing_nonce'], $_SESSION['tomos_members_narrowing_count'], $_SESSION['tomos_members_narrowing_target']);
+                        unset($_SESSION['tomos_members_narrowing_nonce'], $_SESSION['tomos_members_narrowing_count'], $_SESSION['tomos_members_narrowing_target'], $_SESSION['tomos_members_narrowing_owner']);
                     } else {
-                        unset($_SESSION['tomos_members_narrowing_nonce'], $_SESSION['tomos_members_narrowing_count'], $_SESSION['tomos_members_narrowing_target']);
+                        unset($_SESSION['tomos_members_narrowing_nonce'], $_SESSION['tomos_members_narrowing_count'], $_SESSION['tomos_members_narrowing_target'], $_SESSION['tomos_members_narrowing_owner']);
                         $config = $newConfig;
                         $form = formValues($config);
                         $messages[] = 'サイト設定を保存し、' . (int) $narrowed['count'] . '件の記事を一括変更しました。';
@@ -147,7 +149,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } elseif (!Tomos\ConfigWriter::write($configPath, $newConfig, $rootDir)) {
                 $errors[] = '設定を保存できませんでした。元の設定は維持されています。config.php または設置ディレクトリの書き込み権限を確認してください。';
             } else {
-                unset($_SESSION['tomos_members_narrowing_nonce'], $_SESSION['tomos_members_narrowing_count'], $_SESSION['tomos_members_narrowing_target']);
+                unset($_SESSION['tomos_members_narrowing_nonce'], $_SESSION['tomos_members_narrowing_count'], $_SESSION['tomos_members_narrowing_target'], $_SESSION['tomos_members_narrowing_owner']);
                 $config = $newConfig;
                 $form = formValues($config);
                 $messages[] = 'サイト設定を保存しました。';
@@ -181,7 +183,7 @@ function formValues(array $config): array
         'rss_path_prefix' => (string) ($config['feed']['path_prefix'] ?? ''),
         'feature_sitemap' => !empty($config['features']['sitemap']),
         'members_site_visibility' => Tomos\MembersAccessPolicy::siteVisibility(is_string($members['site_visibility'] ?? null) ? $members['site_visibility'] : null),
-        'members_owner_did' => is_string($members['owner_did'] ?? null) ? $members['owner_did'] : '',
+        'members_owner_account' => is_string($members['owner_handle'] ?? null) && $members['owner_handle'] !== '' ? $members['owner_handle'] : (is_string($members['owner_did'] ?? null) ? $members['owner_did'] : ''),
     ];
 }
 
@@ -197,7 +199,7 @@ function submittedFormValues(array $input): array
         'rss_path_prefix' => is_string($input['rss_path_prefix'] ?? null) ? $input['rss_path_prefix'] : '',
         'feature_sitemap' => isset($input['feature_sitemap']) && $input['feature_sitemap'] === '1',
         'members_site_visibility' => is_string($input['members_site_visibility'] ?? null) ? $input['members_site_visibility'] : 'public',
-        'members_owner_did' => is_string($input['members_owner_did'] ?? null) ? $input['members_owner_did'] : '',
+        'members_owner_account' => is_string($input['members_owner_account'] ?? null) ? $input['members_owner_account'] : (is_string($input['members_owner_did'] ?? null) ? $input['members_owner_did'] : ''),
     ];
 }
 
@@ -279,10 +281,10 @@ label{display:block;font-weight:700;margin:1rem 0 0.35rem}input[type=text],input
         echo '<option value="' . e($value) . '"' . ($memberVisibility === $value ? ' selected' : '') . '>' . e($label) . '</option>';
     }
     echo '</select>';
-    echo '<label for="members_owner_did">判定対象のBluesky DID</label>';
-    echo '<input id="members_owner_did" type="text" name="members_owner_did" value="' . e((string) ($form['members_owner_did'] ?? '')) . '" placeholder="did:plc:..." autocomplete="off" spellcheck="false">';
-    echo '<p class="hint">限定記事の閲覧者がこのアカウントをフォローしているか判定します。範囲を狭めると、対象記事を確認してから一括変更します。</p>';
-    if (trim((string) ($form['members_owner_did'] ?? '')) !== '' || $memberVisibility !== 'public') {
+    echo '<label for="members_owner_account">Blueskyアカウント</label>';
+    echo '<input id="members_owner_account" type="text" name="members_owner_account" value="' . e((string) ($form['members_owner_account'] ?? '')) . '" placeholder="example.bsky.social" autocomplete="off" spellcheck="false">';
+    echo '<p class="hint">Blueskyのハンドル名を入力してください（例：example.bsky.social、example.com）。このアカウントとのフォロー関係で閲覧できる人を判定します。範囲を狭めると、対象記事を確認してから一括変更します。</p>';
+    if (trim((string) ($form['members_owner_account'] ?? '')) !== '' || $memberVisibility !== 'public') {
         echo '<p><a href="' . e(Tomos\Security::publicUrl('/post/members-attachments.php', $publicBasePath))
             . '">添付ファイルの保護状態を確認する</a></p>';
     }
