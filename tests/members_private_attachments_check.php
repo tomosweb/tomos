@@ -75,10 +75,19 @@ try {
     privateAttachmentCheck(dirname($automaticPath) === $tmp && (fileperms($automaticPath) & 0777) === 0700, 'setup creates a private sibling of the document root');
     privateAttachmentCheck(MembersPrivateAttachments::stagingRoot($automatic, $cache) === $automaticPath, 'the auto-created store is usable without config edits');
     require_once dirname(__DIR__) . '/post/ui.php';
-    $script = $_SERVER['SCRIPT_FILENAME'];
-    $_SERVER['SCRIPT_FILENAME'] = dirname(__DIR__) . '/update/index.php';
-    privateAttachmentCheck(strpos(tomosPostReturnLink('/demo/post/?section=settings'), '/demo/post/members-attachments.php') !== false, 'the standard update screen links to attachment migration');
-    $_SERVER['SCRIPT_FILENAME'] = $script;
+    $noticeConfig = $config;
+    $noticeConfig['features']['post'] = true;
+    privateAttachmentCheck(strpos(tomosPostReturnLink('/demo/post/?section=settings'), 'members-attachments.php') === false,
+        'the shared return link never exposes attachment management');
+    privateAttachmentCheck(tomosPostMembersAttachmentNotice($noticeConfig) === '', 'healthy storage with no migration needs no notice');
+    $unavailable = $noticeConfig;
+    $unavailable['paths']['members_private_dir'] = $tmp . '/unavailable';
+    privateAttachmentCheck(strpos(tomosPostMembersAttachmentNotice($unavailable), '保管先を準備する') !== false,
+        'unavailable storage has an actionable retry notice');
+    $updateSource = (string) file_get_contents(dirname(__DIR__) . '/update/index.php');
+    privateAttachmentCheck(strpos($updateSource, 'MembersPrivateAttachments::provision($config') !== false
+        && strpos($updateSource, 'if ($authenticated && $summary === null') !== false,
+        'Update prepares storage after apply and shows the notice only to authenticated administrators');
 
     $misconfigured = $config;
     $misconfigured['paths']['members_private_dir'] = $content . '/images';
@@ -176,6 +185,8 @@ try {
     $operation = str_repeat('a', 32);
     $migration = new MembersAttachmentMigration($config, $web);
     privateAttachmentCheck($migration->candidates() === ['legacy.md'], 'the browser workflow discovers affected restricted articles automatically');
+    privateAttachmentCheck(strpos(tomosPostMembersAttachmentNotice($noticeConfig), '添付ファイルの移行を確認する') !== false,
+        'affected restricted articles trigger migration guidance');
     $migration->plan($operation, $migration->candidates());
     privateAttachmentCheck(is_file($content . '/images/only.png'), 'planning does not touch public files');
     file_put_contents($content . '/new-reference.md', "![unexpected](images/only.png)\n");

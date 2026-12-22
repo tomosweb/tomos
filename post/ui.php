@@ -50,15 +50,52 @@ function tomosPostIcon(string $name, string $class = 'ui-icon'): string
 /** Render the quiet, shared return link used at the foot of Post screens. */
 function tomosPostReturnLink(string $url, string $label = 'Tomos Postへ戻る'): string
 {
-    $attachmentLink = '';
-    if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === dirname(__DIR__) . '/update/index.php') {
-        $base = preg_replace('~/post/[^/]*$~', '', $url);
-        $attachmentLink = '<a class="back-link" href="' . htmlspecialchars($base . '/post/members-attachments.php', ENT_QUOTES, 'UTF-8')
-            . '">限定添付</a> ';
-    }
-    return '<footer class="post-return">' . $attachmentLink . '<a class="back-link" href="'
+    return '<footer class="post-return"><a class="back-link" href="'
         . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '">'
         . tomosPostIcon('back') . '<span>'
         . htmlspecialchars($label, ENT_QUOTES, 'UTF-8')
         . '</span></a></footer>';
+}
+
+/** Show an actionable notice only when private attachments require administrator attention. */
+function tomosPostMembersAttachmentNotice(array $config): string
+{
+    if (!class_exists(\Tomos\MembersPrivateAttachments::class) || empty($config['features']['post'])) {
+        return '';
+    }
+    $root = (string) ($_SERVER['DOCUMENT_ROOT'] ?? '');
+    $message = '';
+    $label = '';
+    try {
+        if (!\Tomos\MembersPrivateAttachments::available($config)) {
+            $message = '限定記事を利用するには、添付ファイルの安全な保管先を準備してください。';
+            $label = '保管先を準備する';
+        } else {
+            $migration = new \Tomos\MembersAttachmentMigration($config, $root);
+            $count = count($migration->candidates());
+            $directory = \Tomos\MembersPrivateAttachments::storagePath($config, $root);
+            $jobPath = $directory . '/web-migration.json';
+            $job = is_file($jobPath) && !is_link($jobPath)
+                ? json_decode((string) @file_get_contents($jobPath), true) : null;
+            if (is_link($jobPath) || (is_file($jobPath) && !is_array($job))) {
+                throw new \RuntimeException('Invalid migration record');
+            }
+            if ($count > 0 || in_array($job['state'] ?? '', ['pending', 'restored'], true)) {
+                $message = '限定記事の添付ファイルを安全な保管先へ移行してください。対象記事：' . $count . '件';
+                $label = '添付ファイルの移行を確認する';
+            }
+        }
+    } catch (\Throwable $exception) {
+        error_log('Tomos Members attachment status: ' . get_class($exception));
+        $message = '限定記事の添付ファイルの状態を確認できませんでした。管理画面で確認してください。';
+        $label = '状態を確認する';
+    }
+    if ($message === '') {
+        return '';
+    }
+    $base = (string) (($config['site']['public_base_path'] ?? '') ?: ($config['site']['base_path'] ?? ''));
+    $url = \Tomos\Security::publicUrl('/post/members-attachments.php', $base);
+    return '<div class="notice" role="status"><p>' . htmlspecialchars($message, ENT_QUOTES, 'UTF-8')
+        . '</p><a class="button secondary" href="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '">'
+        . htmlspecialchars($label, ENT_QUOTES, 'UTF-8') . '</a></div>';
 }

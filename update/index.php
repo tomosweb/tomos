@@ -140,6 +140,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $errors === []) {
                 $result = (new Tomos\InstalledIntegrityVerifier($rootDir))->verifyAfterUpdate(
                     $service->apply($id, session_id())
                 );
+                // Prepare storage after a successful, authenticated update; never migrate existing articles implicitly.
+                if (class_exists(Tomos\MembersPrivateAttachments::class)) {
+                    try {
+                        Tomos\MembersPrivateAttachments::provision($config, (string) ($_SERVER['DOCUMENT_ROOT'] ?? ''));
+                    } catch (Throwable $exception) {
+                        // Core update succeeded. Members remains fail-closed and shows a contextual retry notice.
+                        error_log('Tomos Members storage preparation: ' . get_class($exception));
+                    }
+                }
             } catch (Tomos\UpdateException $exception) {
                 error_log('Tomos Update apply [' . $exception->stage() . ']: ' . $exception->getMessage());
                 $errors[] = $exception->getMessage();
@@ -223,6 +232,9 @@ function renderUpdatePage(
             echo '<li>' . e((string) $error) . '</li>';
         }
         echo '</ul></div>';
+    }
+    if ($authenticated && $summary === null && function_exists('tomosPostMembersAttachmentNotice')) {
+        echo tomosPostMembersAttachmentNotice($config);
     }
     if ($result !== null) {
         echo '<div class="success"><h2>Tomosを更新しました。</h2>';

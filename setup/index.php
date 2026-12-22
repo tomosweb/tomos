@@ -94,7 +94,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 Tomos\MembersPrivateAttachments::provision($newConfig, (string) ($_SERVER['DOCUMENT_ROOT'] ?? ''));
             } catch (Throwable $exception) {
                 $membersNotice = '限定添付の保管先を準備できなかったため、限定記事の機能は停止しています。理由: ' . $exception->getMessage()
-                    . ' Tomos Update の「限定添付」から再確認できます。';
+                    . ' Tomos Update に表示される案内から再確認できます。';
             }
             if (Tomos\ConfigWriter::write($configPath, $newConfig, $rootDir)) {
                 $config = $newConfig;
