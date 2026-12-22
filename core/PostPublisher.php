@@ -164,7 +164,7 @@ final class PostPublisher
             return new PostPublishResult(true, [], array_values(array_unique($warnings)));
         } catch (\Throwable $error) {
             error_log('Tomos Post save: ' . $error->getMessage());
-            return new PostPublishResult(false, ['記事を安全に保存できませんでした。自動処理に失敗しました。再試行しても解決しない場合は管理者にご相談ください。']);
+            return new PostPublishResult(false, [MembersSiteVisibilityManager::failureMessage($error)]);
         } finally {
             if (is_resource($lock)) {
                 fclose($lock);

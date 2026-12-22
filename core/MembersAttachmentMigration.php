@@ -55,7 +55,7 @@ final class MembersAttachmentMigration
                     $visibility = MembersAccessPolicy::normalize((string) ($metadata['visibility'] ?? MembersAccessPolicy::PUBLIC));
                     if ($visibility === null || !MembersAccessPolicy::isAllowedBySite($siteTarget, $visibility)
                         || MembersPrivateAttachments::localMediaReferences($markdown, 'https://' . $this->siteHost) !== []) {
-                        throw new RuntimeException('The article inventory changed before saving.');
+                        throw new RuntimeException('The article inventory changed before saving. | ' . $article);
                     }
                 }
             }
@@ -63,7 +63,7 @@ final class MembersAttachmentMigration
                 if (!Security::isSafeRelativePath($article) || strtolower(pathinfo($article, PATHINFO_EXTENSION)) !== 'md'
                     || ($inventory[$article] ?? null) !== $change['before']
                     || realpath(dirname($this->content . '/' . $article)) !== dirname($this->content . '/' . $article)) {
-                    throw new RuntimeException('An article changed or its path is unsafe.');
+                    throw new RuntimeException('An article changed or its path is unsafe. | ' . $article);
                 }
             }
             // Include already-restricted articles sharing any legacy asset of a selected article.
@@ -123,7 +123,7 @@ final class MembersAttachmentMigration
                         $usedUploads[$ref] = true;
                     } else {
                         if ($local === null || !isset($files[$local])) {
-                            throw new RuntimeException('A referenced local attachment is missing.');
+                            throw new RuntimeException('A referenced local attachment is missing. | ' . $article . ' / ' . ($local ?? ''));
                         }
                         $source = $this->content . '/' . $local;
                         self::assertHash($source, $files[$local]['hash']);
@@ -137,7 +137,7 @@ final class MembersAttachmentMigration
                 }
                 $after = MembersPrivateAttachments::replaceReferences($markdown, static fn (string $ref): string => $rewrites[$ref] ?? $ref);
                 if (MembersPrivateAttachments::localMediaReferences($after, 'https://' . $this->siteHost) !== []) {
-                    throw new RuntimeException('An attachment uses unsupported legacy markup.');
+                    throw new RuntimeException('An attachment uses unsupported legacy markup. | ' . $article);
                 }
                 if ($after === $change['before']) {
                     continue;
@@ -147,7 +147,7 @@ final class MembersAttachmentMigration
                 $staged[$article] = $temp;
                 $mode = $change['before'] === null ? 0644 : (fileperms($path) & 0777);
                 if (file_put_contents($temp, $after, LOCK_EX) !== strlen($after) || !chmod($temp, $mode)) {
-                    throw new RuntimeException('Could not stage the article.');
+                    throw new RuntimeException('Could not stage the article. | ' . $article);
                 }
             }
             // Save all old bytes outside the document root before removing any static URL.
@@ -398,15 +398,26 @@ final class MembersAttachmentMigration
             if (!$this->mentions($markdown, $relative)) {
                 continue;
             }
-            $matches = array_filter(MembersPrivateAttachments::references($markdown), function (string $ref) use ($article, $relative): bool {
-                return $this->localAsset($article, $ref) === $relative;
-            });
-            if ($matches === []) {
-                throw new RuntimeException('An ambiguous legacy reference requires manual review.');
+            $matches = [];
+            $known = [];
+            foreach (MembersPrivateAttachments::references($markdown) as $ref) {
+                $refPath = parse_url($ref, PHP_URL_PATH);
+                if (!is_string($refPath) || strcasecmp(basename(rawurldecode($refPath)), basename($relative)) !== 0) {
+                    continue;
+                }
+                $known[] = $ref;
+                if ($this->localAsset($article, $ref) === $relative) {
+                    $matches[] = $ref;
+                }
             }
-            $masked = MembersPrivateAttachments::replaceReferences($markdown, static fn (string $ref): string => in_array($ref, $matches, true) ? 'migration-reference' : $ref);
+            // Identical basenames in different folders are not shared assets.
+            // Still fail closed for any remaining unknown references to the name.
+            $masked = MembersPrivateAttachments::replaceReferences($markdown, static fn (string $ref): string => in_array($ref, $known, true) ? 'migration-reference' : $ref);
             if ($this->mentions($masked, $relative)) {
-                throw new RuntimeException('A legacy reference uses unsupported markup.');
+                throw new RuntimeException('A legacy reference uses unsupported markup. | ' . $article . ' / ' . $relative);
+            }
+            if ($matches === []) {
+                continue;
             }
             if ($this->isPublic($markdown)) {
                 $shared = $shared || !$prepareNarrowing || !in_array($article, $selected, true);
@@ -442,8 +453,23 @@ final class MembersAttachmentMigration
             $folder = dirname($article);
             $path = ($folder === '.' ? '' : $folder . '/') . $path;
         }
-        if (!Security::isSafeRelativePath($path) || strpos($path, './') !== false) {
-            throw new RuntimeException('An attachment has an ambiguous relative path.');
+        $segments = [];
+        foreach (explode('/', $path) as $segment) {
+            if ($segment === '.' || $segment === '') {
+                continue;
+            }
+            if ($segment === '..') {
+                if ($segments === []) {
+                    throw new RuntimeException('An attachment has an ambiguous relative path. | ' . $article);
+                }
+                array_pop($segments);
+            } else {
+                $segments[] = $segment;
+            }
+        }
+        $path = implode('/', $segments);
+        if (!Security::isSafeRelativePath($path)) {
+            throw new RuntimeException('An attachment has an ambiguous relative path. | ' . $article);
         }
         return $path;
     }
@@ -463,7 +489,13 @@ final class MembersAttachmentMigration
     private function inventory(): array
     {
         $inventory = [];
-        $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($this->content, FilesystemIterator::SKIP_DOTS));
+        // Match the visible article inventory used by MetadataIndex. Hidden
+        // backups and editor metadata are not public articles.
+        $tree = new \RecursiveCallbackFilterIterator(
+            new RecursiveDirectoryIterator($this->content, FilesystemIterator::SKIP_DOTS),
+            static fn (\SplFileInfo $entry): bool => $entry->getFilename()[0] !== '.'
+        );
+        $iterator = new RecursiveIteratorIterator($tree);
         foreach ($iterator as $entry) {
             if ($entry->isLink()) {
                 throw new RuntimeException('Review symbolic links before migrating legacy content.');

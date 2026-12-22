@@ -22,13 +22,13 @@ final class MembersPrivateAttachments
 
     public function __construct(array $config, string $documentRoot)
     {
-        $this->content = self::directory((string) (($config['paths']['content_dir'] ?? '') ?: dirname(__DIR__) . '/content'));
-        $web = self::directory($documentRoot);
+        $this->content = self::publicDirectory((string) (($config['paths']['content_dir'] ?? '') ?: dirname(__DIR__) . '/content'));
+        $web = self::publicDirectory($documentRoot);
         $this->root = self::directory(self::storagePath($config, $documentRoot));
         if ((fileperms($this->root) & 0077) !== 0) {
             throw new RuntimeException('保管先のアクセス権限が安全ではありません。');
         }
-        foreach ([$web, $this->content, dirname(__DIR__)] as $public) {
+        foreach ([$web, $this->content, self::publicDirectory(dirname(__DIR__))] as $public) {
             if ($this->root === $public || Security::isPathInside($this->root, $public)
                 || Security::isPathInside($public, $this->root)) {
                 throw new RuntimeException('Members private storage must be separate from the document and content roots.');
@@ -293,6 +293,18 @@ final class MembersPrivateAttachments
     {
         $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
         return isset(self::MIME[$extension]) ? $extension : null;
+    }
+
+    // The hosting server can expose a canonical directory under an alias
+    // (e.g. macOS /var and /private/var). Compare canonical public roots;
+    // the private store itself must still be a non-symlink canonical path.
+    private static function publicDirectory(string $path): string
+    {
+        $real = $path !== '' && $path[0] === '/' ? realpath($path) : false;
+        if ($real === false || !is_dir($real)) {
+            throw new RuntimeException('Could not resolve the public or content directory.');
+        }
+        return $real;
     }
 
     public static function directory(string $path): string

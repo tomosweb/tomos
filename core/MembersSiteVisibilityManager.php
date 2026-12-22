@@ -123,11 +123,58 @@ final class MembersSiteVisibilityManager
             return ['ok' => true, 'count' => $count, 'error' => ''];
         } catch (\Throwable $failure) {
             error_log('Tomos Members site visibility: ' . $failure->getMessage());
-            return ['ok' => false, 'count' => 0, 'error' => '公開範囲を変更できませんでした。添付ファイルの自動保護または設定の保存に失敗しました。再試行しても解決しない場合は管理者にご相談ください。'];
+            return ['ok' => false, 'count' => 0, 'error' => self::failureMessage($failure)];
         } finally {
             @unlink($lockPath);
             fclose($publicationLock);
         }
+    }
+
+    public static function failureMessage(\Throwable $failure): string
+    {
+        [$reason, $context] = array_pad(explode(' | ', $failure->getMessage(), 2), 2, '');
+        $messages = [
+            'Could not inspect articles.' => '記事一覧を読み込めませんでした。',
+            'Unsafe article path.' => '対象記事のパスが正しくありません。',
+            'Unsafe article file.' => '対象記事のファイルを安全に確認できませんでした。',
+            'Could not read article.' => '対象記事を読み込めませんでした。',
+            'Could not change article visibility.' => '対象記事の公開範囲を書き換えられませんでした。',
+            'Could not resolve the public or content directory.' => 'サーバーの公開領域または記事の保存先を確認できませんでした。',
+            'Members storage requires an existing canonical absolute directory.' => '添付ファイルの保管先を安全に確認できませんでした。',
+            'Members private storage must be separate from the document and content roots.' => '添付ファイルの保管先が公開領域と重なっています。',
+            '公開領域外に保管先を作成できません。サーバーの書き込み権限を確認してください。' => 'サーバーが公開領域外に添付ファイルの保管先を作成できません。',
+            '保管先のアクセス権限が安全ではありません。' => '添付ファイルの保管先の権限が安全ではありません。',
+            '保管先を PHP 実行ユーザーだけが使用できる状態にしてください。' => '添付ファイルの保管先への書き込み権限を確認できませんでした。',
+            'The article inventory changed before saving.' => '記事一覧が変更されたか、一覧に含められない記事が見つかりました。',
+            'An article changed or its path is unsafe.' => '記事が変更されたか、パスを確認できませんでした。',
+            'A referenced local attachment is missing.' => '記事内で参照している添付ファイルが見つかりません。',
+            'Private uploads must match article references.' => 'アップロードされた添付ファイルと記事内の参照が一致しません。',
+            'An attachment uses unsupported legacy markup.' => '記事内に自動保護できない形式の添付ファイル参照があります。',
+            'An ambiguous legacy reference requires manual review.' => '同じファイル名の参照先を特定できません。',
+            'A legacy reference uses unsupported markup.' => '記事内に自動保護できない形式の添付ファイル参照があります。',
+            'An attachment has an ambiguous relative path.' => '添付ファイルの参照先が安全な記事保存領域にありません。',
+            'An attachment could not be resolved safely.' => '添付ファイルの実体を安全に確認できません。',
+            'An attachment changed since this migration was planned.' => '処理中に添付ファイルが変更されました。',
+            'Review symbolic links before migrating legacy content.' => '記事保存領域に確認できないシンボリックリンクがあります。',
+            'Could not stage the article.' => '記事の一時ファイルを保存できません。',
+            'Could not create the private transaction directory.' => '添付ファイル処理用の保管領域を作成できません。',
+            'Could not protect the original attachment.' => '元の添付ファイルを安全な場所にコピーできません。',
+            'Could not retire the old public URL.' => '旧画像URLを停止できません。',
+            'An article changed before saving.' => '保存直前に記事が変更されました。',
+            'Could not save the protected article.' => '保護処理後の記事を保存できません。',
+            'Could not save the site settings.' => 'サイト設定ファイルを保存できません。',
+            '添付ファイルの自動処理を完全に復元できませんでした。管理者にご相談ください。' => '自動処理の復元が完了していません。これ以上変更せずサポートへご連絡ください。',
+        ];
+        $message = $messages[$reason] ?? '添付ファイルの自動保護中に予期しないエラーが発生しました。';
+        // Context comes only from known relative paths in the article store.
+        if (isset($messages[$reason]) && $context !== '' && strlen($context) <= 400
+            && Security::isSafeRelativePath($context) && strpos($context, '<') === false && strpos($context, '>') === false) {
+            $message .= ' 対象：' . $context;
+        }
+        if (!isset($messages[$reason])) {
+            $message .= ' エラーID：' . substr(hash('sha256', $reason), 0, 10);
+        }
+        return $message;
     }
 
     private static function pages(array $config): ?array

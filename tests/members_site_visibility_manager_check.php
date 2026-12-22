@@ -66,8 +66,13 @@ if (!mkdir($contentDir, 0775, true)) {
 
 mkdir($private, 0700);
 mkdir($contentDir . '/images', 0700);
+mkdir($contentDir . '/.backup', 0700);
+file_put_contents($contentDir . '/.backup/old.md', '# Hidden backup');
 file_put_contents($contentDir . '/images/site.png', 'site-image');
 file_put_contents($contentDir . '/images/existing.png', 'existing-image');
+mkdir($contentDir . '/nested/images', 0700, true);
+file_put_contents($contentDir . '/nested/images/site.png', 'another-image');
+file_put_contents($contentDir . '/nested/other.md', "---\nvisibility: followers\n---\n![other](./images/site.png)\n");
 file_put_contents($contentDir . DIRECTORY_SEPARATOR . 'public.md', "# Public\n\n![site](images/site.png)\n");
 file_put_contents($contentDir . DIRECTORY_SEPARATOR . 'followers.md', "---\nvisibility: followers\n---\n# Followers\n![existing](images/existing.png)\n");
 file_put_contents($contentDir . DIRECTORY_SEPARATOR . 'mutual.md', "---\nvisibility: mutual\n---\n# Mutual\n");
@@ -84,10 +89,11 @@ membersSiteVisibilityCheck(empty($wrongCount['ok']), 'a changed impact count mus
 
 $before = file_get_contents($contentDir . '/public.md');
 $notSaved = MembersSiteVisibilityManager::narrow($config, 'followers', 1, static fn (): bool => false);
-membersSiteVisibilityCheck(empty($notSaved['ok']), 'a failed settings write cancels narrowing');
+membersSiteVisibilityCheck(empty($notSaved['ok']) && strpos($notSaved['error'], 'サイト設定ファイル') !== false, 'a failed settings write cancels narrowing and gives the reason');
 membersSiteVisibilityCheck(file_get_contents($contentDir . '/public.md') === $before && is_file($contentDir . '/images/site.png'), 'rollback restores original article and image');
 $result = MembersSiteVisibilityManager::narrow($config, 'followers', 1);
-membersSiteVisibilityCheck(!empty($result['ok']) && (int) $result['count'] === 1, 'confirmed narrowing must update only the broader article');
+membersSiteVisibilityCheck(!empty($result['ok']) && (int) $result['count'] === 1, 'confirmed narrowing must update only the broader article: ' . ($result['error'] ?? ''));
+membersSiteVisibilityCheck(file_get_contents($contentDir . '/.backup/old.md') === '# Hidden backup', 'hidden backups do not block or change during publication');
 $publicAfter = file_get_contents($contentDir . DIRECTORY_SEPARATOR . 'public.md');
 $followersAfter = file_get_contents($contentDir . DIRECTORY_SEPARATOR . 'followers.md');
 $mutualAfter = file_get_contents($contentDir . DIRECTORY_SEPARATOR . 'mutual.md');
@@ -95,7 +101,7 @@ membersSiteVisibilityCheck(strpos((string) $publicAfter, 'visibility: followers'
 membersSiteVisibilityCheck(substr_count((string) $followersAfter, 'visibility: followers') === 1, 'already allowed article must remain unchanged');
 membersSiteVisibilityCheck(substr_count((string) $mutualAfter, 'visibility: mutual') === 1, 'already narrower article must remain unchanged');
 
-membersSiteVisibilityCheck(!file_exists($contentDir . '/images/site.png') && !file_exists($contentDir . '/images/existing.png'), 'site narrowing automatically retires old direct URLs, including already restricted articles');
+membersSiteVisibilityCheck(!file_exists($contentDir . '/nested/images/site.png') && !file_exists($contentDir . '/images/site.png') && !file_exists($contentDir . '/images/existing.png'), 'site narrowing automatically retires old direct URLs, including already restricted articles');
 foreach ([$publicAfter, $followersAfter] as $article) {
     $refs = Tomos\MembersPrivateAttachments::references($article);
     membersSiteVisibilityCheck(count($refs) === 1 && Tomos\MembersPrivateAttachments::isReference($refs[0]), 'site narrowing rewrites the image to a gated URL');
