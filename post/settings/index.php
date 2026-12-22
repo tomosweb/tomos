@@ -281,7 +281,12 @@ label{display:block;font-weight:700;margin:1rem 0 0.35rem}input[type=text],input
     echo '</select>';
     echo '<label for="members_owner_did">判定対象のBluesky DID</label>';
     echo '<input id="members_owner_did" type="text" name="members_owner_did" value="' . e((string) ($form['members_owner_did'] ?? '')) . '" placeholder="did:plc:..." autocomplete="off" spellcheck="false">';
-    echo '<p class="hint">限定記事の閲覧者がこのアカウントをフォローしているか判定します。範囲を狭めると、対象記事を確認してから一括変更します。</p></section>';
+    echo '<p class="hint">限定記事の閲覧者がこのアカウントをフォローしているか判定します。範囲を狭めると、対象記事を確認してから一括変更します。</p>';
+    if (trim((string) ($form['members_owner_did'] ?? '')) !== '' || $memberVisibility !== 'public') {
+        echo '<p><a href="' . e(Tomos\Security::publicUrl('/post/members-attachments.php', $publicBasePath))
+            . '">添付ファイルの保護状態を確認する</a></p>';
+    }
+    echo '</section>';
 
     echo '<section class="settings-section settings-delivery"><h2>' . tomosPostIcon('sitemap') . '<span>配信</span></h2>';
     echo '<label class="checkbox"><input type="checkbox" name="feature_rss" value="1"' . (!empty($form['feature_rss']) ? ' checked' : '') . '>RSSを有効にする</label>';

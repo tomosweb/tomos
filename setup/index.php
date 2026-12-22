@@ -90,11 +90,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             try {
                 // Check and prepare the private store before activating setup.
                 // Failure does not block installation; restricted Members content
-                // stays unavailable until the store can be prepared in Update.
+                // stays unavailable until the store can be prepared in Site Settings.
                 Tomos\MembersPrivateAttachments::provision($newConfig, (string) ($_SERVER['DOCUMENT_ROOT'] ?? ''));
             } catch (Throwable $exception) {
                 $membersNotice = '限定添付の保管先を準備できなかったため、限定記事の機能は停止しています。理由: ' . $exception->getMessage()
-                    . ' Tomos Update に表示される案内から再確認できます。';
+                    . ' サイト設定の公開範囲から保管先を確認できます。';
             }
             if (Tomos\ConfigWriter::write($configPath, $newConfig, $rootDir)) {
                 $config = $newConfig;

@@ -22,7 +22,7 @@ $config = is_file($rootDir . '/config.php') ? require $rootDir . '/config.php' :
 $config = is_array($config) ? $config : [];
 $base = (string) (($config['site']['public_base_path'] ?? '') ?: ($config['site']['base_path'] ?? ''));
 $self = Security::publicUrl('/post/members-attachments.php', $base);
-$update = Security::publicUrl('/update/', $base);
+$settings = Security::publicUrl('/post/site-settings.php', $base);
 if (empty($config['features']['post'])) {
     http_response_code(403);
     exit;
@@ -146,8 +146,8 @@ $form = static function (string $action, string $label) use ($self, $token, $esc
         . '"><button type="submit" name="action" value="' . $escape($action) . '">' . $escape($label) . '</button></form>';
 };
 echo '<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
-    . '<title>限定添付 | Tomos Update</title><link rel="stylesheet" href="' . $escape(Security::publicUrl('/post/assets/tomos-post-ui.css', $base))
-    . '"><body class="post-standalone"><main class="wrap"><h1>限定添付</h1>';
+    . '<title>限定記事の添付ファイル | サイト設定</title><link rel="stylesheet" href="' . $escape(Security::publicUrl('/post/assets/tomos-post-ui.css', $base))
+    . '"><body class="post-standalone"><main class="wrap"><h1>限定記事の添付ファイル</h1>';
 if ($status !== '') {
     echo '<p role="status">' . $escape($status) . '</p>';
 }
@@ -156,7 +156,7 @@ if ($error !== '') {
 }
 if ($count === null) {
     echo '<p role="status">限定添付機能は停止中です。公開領域外に安全な保管先を確認・準備できるまで、限定記事は閲覧できず、新しい限定記事も投稿できません。</p>';
-    echo '<p>アップデートはこの状態でも続行できます。サーバーが保管先を作成できる状態になったら、下の操作で再確認してください。</p>';
+    echo '<p>サーバーが保管先を作成できる状態になったら、下の操作で再確認してください。</p>';
     $form('prepare', '保管先を準備する');
 } else {
     echo '<p>移行対象の記事 ' . $count . ' 件</p>';
@@ -169,4 +169,4 @@ if ($count === null) {
         $form('restore', '移行前の原稿に戻す');
     }
 }
-echo tomosPostReturnLink($update, 'Tomos Update へ戻る') . '</main></body></html>';
+echo tomosPostReturnLink($settings, 'サイト設定へ戻る') . '</main></body></html>';

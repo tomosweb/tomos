@@ -77,16 +77,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             }
             $_SESSION['tomos_updater_finalize_token'] = bin2hex(random_bytes(32));
             $pending = $selfUpdate->hasPendingUpdate();
-            // First installation of the new Update UI runs the old updater.
-            // Prepare the store when its authenticated finalization completes.
-            if (!$pending && class_exists(Tomos\MembersPrivateAttachments::class)) {
-                try {
-                    Tomos\MembersPrivateAttachments::provision($config, (string) ($_SERVER['DOCUMENT_ROOT'] ?? ''));
-                } catch (Throwable $exception) {
-                    // Show only actionable guidance in Update; never fail the core finalize.
-                    error_log('Tomos Members storage preparation: ' . get_class($exception));
-                }
-            }
         } catch (Throwable $exception) {
             $stage = $exception instanceof Tomos\UpdaterSelfUpdateException
                 ? $exception->stage()
