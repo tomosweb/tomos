@@ -51,6 +51,10 @@ membersSiteVisibilityCheck($errors === [] && $cleared['members']['owner_did'] ==
 membersSiteVisibilityCheck($errors !== [] && $rejected === $saved, 'restricted site cannot clear account');
 
 $root = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'tomos-members-narrow-' . bin2hex(random_bytes(8));
+if (!mkdir($root, 0700)) {
+    throw new RuntimeException('Could not create a test root.');
+}
+$root = realpath($root);
 $web = $root . '/web';
 $contentDir = $web . '/content';
 $_SERVER['DOCUMENT_ROOT'] = $web;
