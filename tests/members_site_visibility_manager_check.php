@@ -51,18 +51,25 @@ membersSiteVisibilityCheck($errors === [] && $cleared['members']['owner_did'] ==
 membersSiteVisibilityCheck($errors !== [] && $rejected === $saved, 'restricted site cannot clear account');
 
 $root = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'tomos-members-narrow-' . bin2hex(random_bytes(8));
-$contentDir = $root . DIRECTORY_SEPARATOR . 'content';
+$web = $root . '/web';
+$contentDir = $web . '/content';
+$_SERVER['DOCUMENT_ROOT'] = $web;
+$private = $root . '/private';
 $cacheDir = $root . DIRECTORY_SEPARATOR . 'cache';
 if (!mkdir($contentDir, 0775, true)) {
     throw new RuntimeException('Could not create Members narrowing fixture.');
 }
 
-file_put_contents($contentDir . DIRECTORY_SEPARATOR . 'public.md', "# Public\n\nPublic body.\n");
-file_put_contents($contentDir . DIRECTORY_SEPARATOR . 'followers.md', "---\nvisibility: followers\n---\n# Followers\n");
+mkdir($private, 0700);
+mkdir($contentDir . '/images', 0700);
+file_put_contents($contentDir . '/images/site.png', 'site-image');
+file_put_contents($contentDir . '/images/existing.png', 'existing-image');
+file_put_contents($contentDir . DIRECTORY_SEPARATOR . 'public.md', "# Public\n\n![site](images/site.png)\n");
+file_put_contents($contentDir . DIRECTORY_SEPARATOR . 'followers.md', "---\nvisibility: followers\n---\n# Followers\n![existing](images/existing.png)\n");
 file_put_contents($contentDir . DIRECTORY_SEPARATOR . 'mutual.md', "---\nvisibility: mutual\n---\n# Mutual\n");
 
 $config = [
-    'paths' => ['content_dir' => $contentDir, 'cache_dir' => $cacheDir],
+    'paths' => ['content_dir' => $contentDir, 'cache_dir' => $cacheDir, 'members_private_dir' => $private],
     'members' => ['site_visibility' => 'public', 'owner_did' => 'did:plc:owner'],
 ];
 $preview = MembersSiteVisibilityManager::preview($config, 'followers');
@@ -71,6 +78,10 @@ membersSiteVisibilityCheck(!empty($preview['ok']) && (int) $preview['count'] ===
 $wrongCount = MembersSiteVisibilityManager::narrow($config, 'followers', 2);
 membersSiteVisibilityCheck(empty($wrongCount['ok']), 'a changed impact count must cancel narrowing');
 
+$before = file_get_contents($contentDir . '/public.md');
+$notSaved = MembersSiteVisibilityManager::narrow($config, 'followers', 1, static fn (): bool => false);
+membersSiteVisibilityCheck(empty($notSaved['ok']), 'a failed settings write cancels narrowing');
+membersSiteVisibilityCheck(file_get_contents($contentDir . '/public.md') === $before && is_file($contentDir . '/images/site.png'), 'rollback restores original article and image');
 $result = MembersSiteVisibilityManager::narrow($config, 'followers', 1);
 membersSiteVisibilityCheck(!empty($result['ok']) && (int) $result['count'] === 1, 'confirmed narrowing must update only the broader article');
 $publicAfter = file_get_contents($contentDir . DIRECTORY_SEPARATOR . 'public.md');
@@ -79,6 +90,12 @@ $mutualAfter = file_get_contents($contentDir . DIRECTORY_SEPARATOR . 'mutual.md'
 membersSiteVisibilityCheck(strpos((string) $publicAfter, 'visibility: followers') !== false, 'public article must be narrowed to the site ceiling');
 membersSiteVisibilityCheck(substr_count((string) $followersAfter, 'visibility: followers') === 1, 'already allowed article must remain unchanged');
 membersSiteVisibilityCheck(substr_count((string) $mutualAfter, 'visibility: mutual') === 1, 'already narrower article must remain unchanged');
+
+membersSiteVisibilityCheck(!file_exists($contentDir . '/images/site.png') && !file_exists($contentDir . '/images/existing.png'), 'site narrowing automatically retires old direct URLs, including already restricted articles');
+foreach ([$publicAfter, $followersAfter] as $article) {
+    $refs = Tomos\MembersPrivateAttachments::references($article);
+    membersSiteVisibilityCheck(count($refs) === 1 && Tomos\MembersPrivateAttachments::isReference($refs[0]), 'site narrowing rewrites the image to a gated URL');
+}
 
 $iterator = new RecursiveIteratorIterator(
     new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS),

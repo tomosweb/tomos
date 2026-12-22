@@ -27,6 +27,213 @@ final class MembersAttachmentMigration
         $this->siteHost = (string) parse_url((string) ($config['site']['url'] ?? ''), PHP_URL_HOST);
     }
 
+    /**
+     * Protect local attachments and commit the requested article changes as one operation.
+     * $changes maps an article path to its expected original (null for new) and new Markdown.
+     * The private store lock serializes this with regular Post saves.
+     */
+    public function protectAndSave(array $changes, array $uploads = [], ?callable $commitSettings = null, ?string $siteTarget = null, ?callable $checkWritable = null): void
+    {
+        $lock = $this->storage->lock();
+        $created = [];
+        $staged = [];
+        $committed = [];
+        $quarantined = [];
+        $rollbackOk = true;
+        $dir = $this->storage->migrationDirectory(bin2hex(random_bytes(16)));
+        try {
+            if ($checkWritable !== null) {
+                $checkWritable();
+            }
+            $inventory = $this->inventory();
+            if ($siteTarget !== null) {
+                foreach ($inventory as $article => $markdown) {
+                    if (isset($changes[$article])) {
+                        continue;
+                    }
+                    $metadata = (new FrontMatterParser())->parse($markdown)['metadata'];
+                    $visibility = MembersAccessPolicy::normalize((string) ($metadata['visibility'] ?? MembersAccessPolicy::PUBLIC));
+                    if ($visibility === null || !MembersAccessPolicy::isAllowedBySite($siteTarget, $visibility)
+                        || MembersPrivateAttachments::localMediaReferences($markdown, 'https://' . $this->siteHost) !== []) {
+                        throw new RuntimeException('The article inventory changed before saving.');
+                    }
+                }
+            }
+            foreach ($changes as $article => $change) {
+                if (!Security::isSafeRelativePath($article) || strtolower(pathinfo($article, PATHINFO_EXTENSION)) !== 'md'
+                    || ($inventory[$article] ?? null) !== $change['before']
+                    || realpath(dirname($this->content . '/' . $article)) !== dirname($this->content . '/' . $article)) {
+                    throw new RuntimeException('An article changed or its path is unsafe.');
+                }
+            }
+            // Include already-restricted articles sharing any legacy asset of a selected article.
+            // Unrelated public articles retain their static references.
+            $assets = [];
+            do {
+                $expanded = false;
+                foreach ($changes as $article => $change) {
+                    foreach ([$change['before'] ?? '', $change['after']] as $revision => $markdown) {
+                        foreach (MembersPrivateAttachments::localMediaReferences($markdown, 'https://' . $this->siteHost) as $ref) {
+                            if ($revision === 1 && isset($uploads[$article][$ref])) {
+                                continue;
+                            }
+                            $local = $this->localAsset($article, $ref);
+                            if ($local !== null) {
+                                $assets[$local] = true;
+                            }
+                        }
+                    }
+                }
+                foreach ($inventory as $article => $markdown) {
+                    if (isset($changes[$article]) || $this->isPublic($markdown)) {
+                        continue;
+                    }
+                    foreach (MembersPrivateAttachments::localMediaReferences($markdown, 'https://' . $this->siteHost) as $ref) {
+                        $local = $this->localAsset($article, $ref);
+                        if ($local !== null && isset($assets[$local])) {
+                            $changes[$article] = ['before' => $markdown, 'after' => $markdown];
+                            $expanded = true;
+                            break;
+                        }
+                    }
+                }
+            } while ($expanded);
+
+            $files = [];
+            foreach (array_keys($assets) as $local) {
+                $path = $this->content . '/' . $local;
+                if (!file_exists($path) && !is_link($path)) {
+                    // A removed or already absent image has no old public bytes to quarantine.
+                    continue;
+                }
+                $files[$local] = $this->recordAsset($inventory, array_keys($changes), $local, true);
+            }
+            foreach ($changes as $article => $change) {
+                $markdown = $change['after'];
+                $rewrites = [];
+                $usedUploads = [];
+                foreach (MembersPrivateAttachments::references($markdown) as $ref) {
+                    if (!MembersPrivateAttachments::isLegacyLocalMedia($ref, 'https://' . $this->siteHost)) {
+                        continue;
+                    }
+                    $local = $this->localAsset($article, $ref);
+                    $upload = $uploads[$article][$ref] ?? null;
+                    if ($upload !== null) {
+                        $source = $upload;
+                        $usedUploads[$ref] = true;
+                    } else {
+                        if ($local === null || !isset($files[$local])) {
+                            throw new RuntimeException('A referenced local attachment is missing.');
+                        }
+                        $source = $this->content . '/' . $local;
+                        self::assertHash($source, $files[$local]['hash']);
+                    }
+                    $id = $this->storage->store($article, $source, pathinfo((string) parse_url($ref, PHP_URL_PATH), PATHINFO_EXTENSION), $upload !== null);
+                    $created[] = $id;
+                    $rewrites[$ref] = MembersPrivateAttachments::reference($id);
+                }
+                if (count($usedUploads) !== count($uploads[$article] ?? [])) {
+                    throw new RuntimeException('Private uploads must match article references.');
+                }
+                $after = MembersPrivateAttachments::replaceReferences($markdown, static fn (string $ref): string => $rewrites[$ref] ?? $ref);
+                if (MembersPrivateAttachments::localMediaReferences($after, 'https://' . $this->siteHost) !== []) {
+                    throw new RuntimeException('An attachment uses unsupported legacy markup.');
+                }
+                if ($after === $change['before']) {
+                    continue;
+                }
+                $path = $this->content . '/' . $article;
+                $temp = $path . '.tmp-' . bin2hex(random_bytes(8));
+                $staged[$article] = $temp;
+                $mode = $change['before'] === null ? 0644 : (fileperms($path) & 0777);
+                if (file_put_contents($temp, $after, LOCK_EX) !== strlen($after) || !chmod($temp, $mode)) {
+                    throw new RuntimeException('Could not stage the article.');
+                }
+            }
+            // Save all old bytes outside the document root before removing any static URL.
+            if (!mkdir($dir, 0700)) {
+                throw new RuntimeException('Could not create the private transaction directory.');
+            }
+            self::replace($dir . '/journal.json', json_encode(['changes' => $changes, 'files' => $files], JSON_THROW_ON_ERROR));
+            foreach ($files as $local => $file) {
+                $source = $this->content . '/' . $local;
+                self::assertHash($source, $file['hash']);
+                if ($file['shared']) {
+                    continue;
+                }
+                $backup = $dir . '/' . hash('sha256', $local) . '.quarantine';
+                if (!copy($source, $backup) || !chmod($backup, 0600)) {
+                    throw new RuntimeException('Could not protect the original attachment.');
+                }
+                self::assertHash($backup, $file['hash']);
+                if (!unlink($source)) {
+                    throw new RuntimeException('Could not retire the old public URL.');
+                }
+                $quarantined[$local] = $backup;
+            }
+            foreach ($staged as $article => $temp) {
+                $path = $this->content . '/' . $article;
+                if ($changes[$article]['before'] === null ? file_exists($path) || is_link($path)
+                    : @file_get_contents($path) !== $changes[$article]['before']) {
+                    throw new RuntimeException('An article changed before saving.');
+                }
+                if (!rename($temp, $path)) {
+                    throw new RuntimeException('Could not save the protected article.');
+                }
+                $committed[] = $article;
+            }
+            if ($commitSettings !== null && !$commitSettings()) {
+                throw new RuntimeException('Could not save the site settings.');
+            }
+        } catch (Throwable $failure) {
+            // Restore the previous article state first; never re-open an old static URL
+            // if the corresponding article could not be restored.
+            foreach (array_reverse($committed) as $article) {
+                $path = $this->content . '/' . $article;
+                try {
+                    if ($changes[$article]['before'] === null) {
+                        if (!unlink($path)) {
+                            throw new RuntimeException('Could not remove the new article.');
+                        }
+                    } else {
+                        self::replace($path, $changes[$article]['before'], true);
+                    }
+                } catch (Throwable $restoreFailure) {
+                    $rollbackOk = false;
+                }
+            }
+            if ($rollbackOk) {
+                foreach ($quarantined as $local => $backup) {
+                    $path = $this->content . '/' . $local;
+                    if (file_exists($path) || is_link($path) || !copy($backup, $path)) {
+                        $rollbackOk = false;
+                    }
+                }
+                foreach ($created as $id) {
+                    $this->storage->discard($id);
+                }
+            }
+            if (!$rollbackOk) {
+                throw new RuntimeException('添付ファイルの自動処理を完全に復元できませんでした。管理者にご相談ください。', 0, $failure);
+            }
+            throw $failure;
+        } finally {
+            foreach ($staged as $temp) {
+                if (is_file($temp)) {
+                    @unlink($temp);
+                }
+            }
+            if ($rollbackOk && is_dir($dir)) {
+                foreach (glob($dir . '/*.quarantine') ?: [] as $backup) {
+                    @unlink($backup);
+                }
+                @unlink($dir . '/journal.json');
+                @rmdir($dir);
+            }
+            fclose($lock);
+        }
+    }
+
     public function candidates(): array
     {
         return array_keys(array_filter($this->inventory(), function (string $markdown): bool {
@@ -213,7 +420,7 @@ final class MembersAttachmentMigration
     private function localAsset(string $article, string $reference): ?string
     {
         $host = parse_url($reference, PHP_URL_HOST);
-        if (is_string($host) && $host !== $this->siteHost) {
+        if (is_string($host) && strcasecmp($host, $this->siteHost) !== 0) {
             return null;
         }
         $rawPath = parse_url($reference, PHP_URL_PATH);

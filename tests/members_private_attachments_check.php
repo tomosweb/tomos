@@ -86,8 +86,8 @@ try {
             'all update and finalization screens are independent of Members');
     }
     $settingsSource = (string) file_get_contents(dirname(__DIR__) . '/post/settings/index.php');
-    privateAttachmentCheck(strpos($settingsSource, 'members-attachments.php') !== false,
-        'attachment protection is managed from the site visibility settings');
+    privateAttachmentCheck(strpos($settingsSource, 'members-attachments.php') === false,
+        'site settings do not expose an attachment management screen');
 
     $misconfigured = $config;
     $misconfigured['paths']['members_private_dir'] = $content . '/images';
@@ -106,9 +106,8 @@ try {
     $writeAt = strpos($setupSource, 'ConfigWriter::write($configPath, $newConfig');
     privateAttachmentCheck($prepareAt !== false && $writeAt !== false && $prepareAt < $writeAt, 'setup prepares storage before writing the active configuration');
     $managementSource = (string) file_get_contents(dirname(__DIR__) . '/post/members-attachments.php');
-    privateAttachmentCheck(strpos($managementSource, "['prepare', 'migrate', 'restore']") !== false
-        && strpos($managementSource, 'MembersPrivateAttachments::provision($config, $documentRoot)') !== false,
-        'the dedicated Members settings screen can retry private-store preparation');
+    privateAttachmentCheck(strpos($managementSource, 'http_response_code(404)') !== false && strpos($managementSource, '<form') === false,
+        'the old management URL has been retired');
 
     // Re-running the regular setup/update preparation path recovers from the
     // fail-closed state once a safe sibling directory can be created.
@@ -134,9 +133,23 @@ try {
 
     $public = $publisher->publishNew($content . '/public.md', "---\nvisibility: public\n---\n$link\n", [$file => $source], '', false);
     privateAttachmentCheck($public->ok && file_exists($content . '/images/' . $file), 'ordinary public upload remains in the existing public directory');
-    privateAttachmentCheck(!$publisher->updateExisting($content . '/public.md', $restricted, [$file => $source], '')->ok, 'existing static attachments must be migrated before narrowing');
+    $exclusive = 'tms-abcdefabcdefabcd.png';
+    $exclusiveLink = "![exclusive](images/$exclusive)";
+    $exclusivePublic = "---\nvisibility: public\n---\n$exclusiveLink\n";
+    $exclusiveRestricted = "---\nvisibility: followers\n---\n$exclusiveLink\n";
+    privateAttachmentCheck($publisher->publishNew($content . '/narrow.md', $exclusivePublic, [$exclusive => $source], '', false)->ok, 'public image fixture');
+    $failed = $publisher->updateExisting($content . '/narrow.md', "---\nvisibility: followers\n---\n$exclusiveLink\n![missing](images/missing.png)\n", [], '');
+    privateAttachmentCheck(!$failed->ok && file_get_contents($content . '/narrow.md') === $exclusivePublic && is_file($content . '/images/' . $exclusive), 'an invalid attachment leaves the original article and file unchanged');
+    $narrow = $publisher->updateExisting($content . '/narrow.md', $exclusiveRestricted, [], '');
+    privateAttachmentCheck($narrow->ok && !file_exists($content . '/images/' . $exclusive), 'narrowing an existing article automatically retires its old direct URL');
+    $narrowRef = MembersPrivateAttachments::references(file_get_contents($content . '/narrow.md'))[0];
+    privateAttachmentCheck(MembersPrivateAttachments::isReference($narrowRef), 'automatically protected article contains a gated reference');
     privateAttachmentCheck(MembersPrivateAttachments::stagingRoot($config, $cache) === $private, 'pending uploads and conflict staging also use private storage');
     $originalPublicImage = hash_file('sha256', $content . '/images/' . $file);
+    file_put_contents($content . '/shared-narrow.md', "---\nvisibility: public\n---\n$link\n");
+    privateAttachmentCheck($publisher->updateExisting($content . '/shared-narrow.md', $restricted, [], '')->ok
+        && is_file($content . '/images/' . $file), 'a file still used by a public article remains available publicly');
+
 
     privateAttachmentCheck(MembersSession::start($config), 'start the fixture session');
     $serve = static function (string $id, bool $draftPreview = false) use ($config): array {
@@ -152,6 +165,7 @@ try {
         return [http_response_code(), ob_get_clean()];
     };
     privateAttachmentCheck($serve($token) === [404, 'Not Found'], 'anonymous private delivery fails closed');
+    privateAttachmentCheck($serve(substr($narrowRef, -32)) === [404, 'Not Found'], 'automatic protection denies anonymous direct access');
 
     $identity = static function (string $viewer, bool $follows, bool $reverse) use ($cache, $owner): void {
         privateAttachmentCheck(MembersSession::markAuthenticated($viewer, 'fixture.test'), 'seed fixture identity');
@@ -163,6 +177,7 @@ try {
     privateAttachmentCheck($serve($token) === [404, 'Not Found'], 'unauthorized logged-in viewer is denied');
     $identity('did:plc:fixtureviewer', true, false);
     privateAttachmentCheck($serve($token)[0] === 200, 'authorized follower can receive the private attachment');
+    privateAttachmentCheck($serve(substr($narrowRef, -32))[0] === 200, 'automatic protection preserves authorized delivery');
     $_SERVER['REQUEST_METHOD'] = 'HEAD';
     privateAttachmentCheck($serve($token) === [200, ''], 'authorized HEAD emits no body');
     $_SERVER['REQUEST_METHOD'] = 'GET';

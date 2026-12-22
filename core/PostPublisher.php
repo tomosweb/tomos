@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tomos;
 
+require_once __DIR__ . '/MembersAttachmentMigration.php';
+
 final class PostPublishResult
 {
     public bool $ok;
@@ -80,55 +82,71 @@ final class PostPublisher
     {
         $store = null;
         $lock = null;
-        $created = [];
         try {
             $metadata = $this->frontMatterParser->parse($content)['metadata'];
             $siteVisibility = MembersAccessPolicy::siteVisibility($this->config['members']['site_visibility'] ?? null);
             $restricted = ($metadata['visibility'] ?? $siteVisibility) !== MembersAccessPolicy::PUBLIC
                 || $siteVisibility !== MembersAccessPolicy::PUBLIC;
-            if (MembersPrivateAttachments::available($this->config) || ($restricted && $images !== [])) {
+            $checkWritable = function (): void {
+                $path = rtrim($this->cacheDir, DIRECTORY_SEPARATOR) . '/index/members-narrowing.json';
+                if (file_exists($path) || is_link($path)) {
+                    throw new \RuntimeException('Site visibility is being changed.');
+                }
+                // An HTTP request started before a settings change must not publish
+                // with its stale visibility configuration after the lock is released.
+                $configPath = dirname(__DIR__) . '/config.php';
+                if (is_file($configPath)) {
+                    $latest = require $configPath;
+                    if (is_array($latest) && realpath((string) ($latest['paths']['content_dir'] ?? '')) === realpath($this->contentDir)
+                        && MembersAccessPolicy::siteVisibility($latest['members']['site_visibility'] ?? null)
+                            !== MembersAccessPolicy::siteVisibility($this->config['members']['site_visibility'] ?? null)) {
+                        throw new \RuntimeException('Site visibility has changed.');
+                    }
+                }
+            };
+            $checkWritable();
+            if ($restricted) {
+                $documentRoot = (string) ($_SERVER['DOCUMENT_ROOT'] ?? '');
+                MembersPrivateAttachments::provision($this->config, $documentRoot);
+                $article = ($folder === '' ? '' : $folder . '/') . basename($targetPath);
+                if (realpath(dirname($targetPath)) . '/' . basename($targetPath) !== realpath($this->contentDir) . '/' . $article) {
+                    throw new \RuntimeException('Invalid target path.');
+                }
+                $previous = $replace ? @file_get_contents($targetPath) : null;
+                if ($replace && !is_string($previous)) {
+                    throw new \RuntimeException('Could not inspect the previous article.');
+                }
+                $uploads = [];
+                foreach ($images as $name => $source) {
+                    if (preg_match('/\Atms-[a-f0-9]{16}\.(jpg|jpeg|png|gif|webp)\z/', (string) $name) !== 1) {
+                        throw new \RuntimeException('Invalid image name.');
+                    }
+                    $uploads['images/' . $name] = $source;
+                }
+                (new MembersAttachmentMigration($this->config, $documentRoot))->protectAndSave(
+                    [$article => ['before' => $previous, 'after' => $content]],
+                    [$article => $uploads],
+                    null,
+                    null,
+                    $checkWritable
+                );
+                return new PostPublishResult(true);
+            }
+            if (MembersPrivateAttachments::available($this->config)) {
                 $store = new MembersPrivateAttachments($this->config, (string) ($_SERVER['DOCUMENT_ROOT'] ?? ''));
                 $lock = $store->lock();
             }
-            if ($restricted) {
-                if ($replace) {
-                    $previous = @file_get_contents($targetPath);
-                    if (!is_string($previous)) {
-                        throw new \RuntimeException('Could not inspect the previous article attachments.');
-                    }
-                    if (MembersPrivateAttachments::localMediaReferences($previous, (string) ($this->site['url'] ?? '')) !== []) {
-                        throw new \RuntimeException('Migrate the previous local attachments before narrowing this article.');
-                    }
-                }
-                $references = MembersPrivateAttachments::localMediaReferences($content, (string) ($this->site['url'] ?? ''));
-                $rewrites = [];
-                foreach ($references as $reference) {
-                    $path = (string) parse_url($reference, PHP_URL_PATH);
-                    if (isset($images[basename($path)]) && $reference === 'images/' . basename($path) && $store !== null) {
-                        $article = ($folder === '' ? '' : $folder . '/') . basename($targetPath);
-                        $id = $store->store($article, $images[basename($path)], pathinfo($path, PATHINFO_EXTENSION), true);
-                        $created[] = $id;
-                        $rewrites[$reference] = MembersPrivateAttachments::reference($id);
-                    } else {
-                        throw new \RuntimeException('Migrate legacy local attachments before saving this restricted article.');
-                    }
-                }
-                if (count($rewrites) !== count($images)) {
-                    throw new \RuntimeException('Private uploads must match references in the article.');
-                }
-                $content = MembersPrivateAttachments::replaceReferences(
-                    $content,
-                    static fn (string $reference): string => $rewrites[$reference] ?? $reference
-                );
-                if (MembersPrivateAttachments::localMediaReferences($content, (string) ($this->site['url'] ?? '')) !== []) {
-                    throw new \RuntimeException('An attachment uses unsupported legacy markup.');
-                }
-                $images = [];
-            }
+            $checkWritable();
 
             $imageSave = $this->saveImages($images, $folder);
             if ($imageSave['error'] !== '') {
                 return new PostPublishResult(false, [$imageSave['error']]);
+            }
+            try {
+                $checkWritable();
+            } catch (\RuntimeException $failure) {
+                $this->rollbackImageChanges($imageSave['created'], $imageSave['replaced']);
+                throw $failure;
             }
             $error = $replace ? $this->replaceFileSafely($targetPath, $content) : $this->writeNewFile($targetPath, $content);
             if ($error !== '') {
@@ -139,15 +157,12 @@ final class PostPublisher
                 return new PostPublishResult(false, $errors);
             }
 
-            $created = [];
             $warnings = array_merge($imageSave['warnings'], $this->commitImageChanges($imageSave['replaced']));
             return new PostPublishResult(true, [], array_values(array_unique($warnings)));
-        } catch (\RuntimeException $error) {
-            return new PostPublishResult(false, ['限定添付を安全に保存できません。保管先または添付の移行状態を確認してください。']);
+        } catch (\Throwable $error) {
+            error_log('Tomos Post save: ' . $error->getMessage());
+            return new PostPublishResult(false, ['記事を安全に保存できませんでした。自動処理に失敗しました。再試行しても解決しない場合は管理者にご相談ください。']);
         } finally {
-            foreach ($created as $id) {
-                $store->discard($id);
-            }
             if (is_resource($lock)) {
                 fclose($lock);
             }

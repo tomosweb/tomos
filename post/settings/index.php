@@ -98,17 +98,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($updateErrors !== []) {
             $errors = array_merge($errors, $updateErrors);
         } else {
-            $currentMembers = is_array($config['members'] ?? null) ? $config['members'] : [];
             $nextMembers = is_array($newConfig['members'] ?? null) ? $newConfig['members'] : [];
-            $currentVisibility = Tomos\MembersAccessPolicy::siteVisibility(isset($currentMembers['site_visibility']) ? (string) $currentMembers['site_visibility'] : null);
             $nextVisibility = Tomos\MembersAccessPolicy::siteVisibility(isset($nextMembers['site_visibility']) ? (string) $nextMembers['site_visibility'] : null);
-            $requiresNarrowing = !Tomos\MembersAccessPolicy::isAllowedBySite($nextVisibility, $currentVisibility);
-            $preview = $requiresNarrowing
+            $protectSite = $nextVisibility !== Tomos\MembersAccessPolicy::PUBLIC;
+            $preview = $protectSite
                 ? Tomos\MembersSiteVisibilityManager::preview($config, $nextVisibility)
                 : ['ok' => true, 'count' => 0, 'error' => ''];
             if (empty($preview['ok'])) {
                 $errors[] = (string) ($preview['error'] ?? '対象記事を確認できませんでした。');
-            } elseif ($requiresNarrowing && (int) $preview['count'] > 0) {
+            } elseif ($protectSite && (int) $preview['count'] > 0) {
                 $nonce = is_string($_SESSION['tomos_members_narrowing_nonce'] ?? null)
                     ? (string) $_SESSION['tomos_members_narrowing_nonce']
                     : '';
@@ -132,12 +130,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ];
                     $form = submittedFormValues($_POST);
                 } else {
-                    $narrowed = Tomos\MembersSiteVisibilityManager::narrow($config, $nextVisibility, (int) $preview['count']);
+                    $narrowed = Tomos\MembersSiteVisibilityManager::narrow(
+                        $config, $nextVisibility, (int) $preview['count'],
+                        static fn (): bool => Tomos\ConfigWriter::write($configPath, $newConfig, $rootDir)
+                    );
                     if (empty($narrowed['ok'])) {
                         $errors[] = (string) ($narrowed['error'] ?? '記事の一括変更に失敗しました。');
-                    } elseif (!Tomos\ConfigWriter::write($configPath, $newConfig, $rootDir)) {
-                        $errors[] = '記事は安全側に一括変更しましたが、サイト設定を保存できませんでした。サイト設定からもう一度保存してください。';
-                        unset($_SESSION['tomos_members_narrowing_nonce'], $_SESSION['tomos_members_narrowing_count'], $_SESSION['tomos_members_narrowing_target'], $_SESSION['tomos_members_narrowing_owner']);
                     } else {
                         unset($_SESSION['tomos_members_narrowing_nonce'], $_SESSION['tomos_members_narrowing_count'], $_SESSION['tomos_members_narrowing_target'], $_SESSION['tomos_members_narrowing_owner']);
                         $config = $newConfig;
@@ -145,6 +143,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $messages[] = 'サイト設定を保存し、' . (int) $narrowed['count'] . '件の記事を一括変更しました。';
                         $_SESSION['tomos_post_settings_token'] = bin2hex(random_bytes(32));
                     }
+                }
+            } elseif ($protectSite) {
+                $protected = Tomos\MembersSiteVisibilityManager::narrow(
+                    $config, $nextVisibility, 0,
+                    static fn (): bool => Tomos\ConfigWriter::write($configPath, $newConfig, $rootDir)
+                );
+                if (empty($protected['ok'])) {
+                    $errors[] = (string) ($protected['error'] ?? 'サイト設定を保存できませんでした。');
+                } else {
+                    unset($_SESSION['tomos_members_narrowing_nonce'], $_SESSION['tomos_members_narrowing_count'], $_SESSION['tomos_members_narrowing_target'], $_SESSION['tomos_members_narrowing_owner']);
+                    $config = $newConfig;
+                    $form = formValues($config);
+                    $messages[] = 'サイト設定を保存しました。';
+                    $_SESSION['tomos_post_settings_token'] = bin2hex(random_bytes(32));
                 }
             } elseif (!Tomos\ConfigWriter::write($configPath, $newConfig, $rootDir)) {
                 $errors[] = '設定を保存できませんでした。元の設定は維持されています。config.php または設置ディレクトリの書き込み権限を確認してください。';
@@ -284,10 +296,6 @@ label{display:block;font-weight:700;margin:1rem 0 0.35rem}input[type=text],input
     echo '<label for="members_owner_account">Blueskyアカウント</label>';
     echo '<input id="members_owner_account" type="text" name="members_owner_account" value="' . e((string) ($form['members_owner_account'] ?? '')) . '" placeholder="example.bsky.social" autocomplete="off" spellcheck="false">';
     echo '<p class="hint">Blueskyのハンドル名を入力してください（例：example.bsky.social、example.com）。このアカウントとのフォロー関係で閲覧できる人を判定します。範囲を狭めると、対象記事を確認してから一括変更します。</p>';
-    if (trim((string) ($form['members_owner_account'] ?? '')) !== '' || $memberVisibility !== 'public') {
-        echo '<p><a href="' . e(Tomos\Security::publicUrl('/post/members-attachments.php', $publicBasePath))
-            . '">添付ファイルの保護状態を確認する</a></p>';
-    }
     echo '</section>';
 
     echo '<section class="settings-section settings-delivery"><h2>' . tomosPostIcon('sitemap') . '<span>配信</span></h2>';

@@ -29,143 +29,78 @@ final class MembersSiteVisibilityManager
         return ['ok' => true, 'count' => $count, 'error' => ''];
     }
 
-    public static function narrow(array $config, string $target, ?int $expectedCount = null): array
+    public static function narrow(array $config, string $target, ?int $expectedCount = null, ?callable $commitSettings = null): array
     {
         $target = MembersAccessPolicy::normalize($target) ?? '';
-        if ($target === '') {
+        if ($target === '' || $target === MembersAccessPolicy::PUBLIC) {
             return ['ok' => false, 'count' => 0, 'error' => 'サイトの公開範囲が正しくありません。'];
         }
-
-        $pages = self::pages($config);
-        if ($pages === null) {
-            return ['ok' => false, 'count' => 0, 'error' => '記事一覧を確認できませんでした。'];
-        }
-
-        $contentDir = (string) (($config['paths']['content_dir'] ?? '') ?: (dirname(__DIR__) . '/content'));
-        $base = realpath($contentDir);
-        if ($base === false || !is_dir($base)) {
-            return ['ok' => false, 'count' => 0, 'error' => 'content/ フォルダを確認できませんでした。'];
-        }
-
-        $plans = [];
-        foreach ($pages as $page) {
-            $currentVisibility = self::articleVisibility($page['visibility'] ?? null);
-            if ($currentVisibility !== null && MembersAccessPolicy::isAllowedBySite($target, $currentVisibility)) {
-                continue;
-            }
-
-            $relative = (string) ($page['path'] ?? '');
-            if (!Security::isSafeRelativePath($relative) || !Security::hasAllowedExtension($relative, ['md'])) {
-                return ['ok' => false, 'count' => 0, 'error' => '対象記事のパスが安全ではありません。'];
-            }
-            $file = $base . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relative);
-            $real = realpath($file);
-            if ($real === false || is_link($file) || !is_file($real) || !Security::isPathInside($real, $base)) {
-                return ['ok' => false, 'count' => 0, 'error' => '対象記事を安全に読み込めませんでした。'];
-            }
-            $original = @file_get_contents($real);
-            if (!is_string($original)) {
-                return ['ok' => false, 'count' => 0, 'error' => '対象記事を読み込めませんでした。'];
-            }
-            if (MembersPrivateAttachments::localMediaReferences($original, (string) ($config['site']['url'] ?? '')) !== []) {
-                return ['ok' => false, 'count' => 0, 'error' => '公開範囲を変更する前に、このサイトの添付ファイルを限定保管先へ移行してください。'];
-            }
-            $updated = MembersArticleVisibility::set($original, $target);
-            if (!is_string($updated)) {
-                return ['ok' => false, 'count' => 0, 'error' => 'Front Matterを安全に更新できない記事があるため、変更を中止しました。'];
-            }
-            $plans[] = [
-                'path' => $real,
-                'original' => $original,
-                'updated' => $updated,
-                'mode' => @fileperms($real) !== false ? ((int) fileperms($real) & 0777) : 0644,
-            ];
-        }
-
-        if ($expectedCount !== null && count($plans) !== $expectedCount) {
-            return ['ok' => false, 'count' => count($plans), 'error' => '対象記事数が確認時から変わりました。もう一度件数を確認してください。'];
-        }
-        if ($plans === []) {
-            return ['ok' => true, 'count' => 0, 'error' => ''];
-        }
-
         $cacheDir = (string) (($config['paths']['cache_dir'] ?? '') ?: (dirname(__DIR__) . '/cache'));
-        $lockDir = rtrim($cacheDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'index';
+        $lockDir = rtrim($cacheDir, DIRECTORY_SEPARATOR) . '/index';
         if (!is_dir($lockDir) && !@mkdir($lockDir, 0775, true) && !is_dir($lockDir)) {
-            return ['ok' => false, 'count' => 0, 'error' => '公開範囲変更ロックを作成できませんでした。'];
+            return ['ok' => false, 'count' => 0, 'error' => '公開範囲変更の準備ができませんでした。'];
         }
-        $lockPath = $lockDir . DIRECTORY_SEPARATOR . 'members-narrowing.json';
+        $lockPath = $lockDir . '/members-narrowing.json';
         $lock = @fopen($lockPath, 'x');
         if (!is_resource($lock)) {
             return ['ok' => false, 'count' => 0, 'error' => '別の公開範囲変更が実行中です。'];
         }
-        $lockJson = json_encode(['target' => $target, 'started_at' => time()], JSON_UNESCAPED_SLASHES);
-        $lockReady = is_string($lockJson) && @fwrite($lock, $lockJson . "\n") !== false;
-        @fflush($lock);
+        $record = json_encode(['target' => $target, 'started_at' => time()]);
+        $ready = is_string($record) && @fwrite($lock, $record) === strlen($record);
         @fclose($lock);
         @chmod($lockPath, 0600);
-        if (!$lockReady) {
+        if (!$ready) {
             @unlink($lockPath);
-            return ['ok' => false, 'count' => 0, 'error' => '公開範囲変更ロックを保存できませんでした。'];
+            return ['ok' => false, 'count' => 0, 'error' => '公開範囲変更の準備ができませんでした。'];
         }
-
-        $staged = [];
-        $committed = [];
-        $rollbackOk = true;
+        $count = 0;
         try {
-            foreach ($plans as $plan) {
-                $tmp = dirname($plan['path']) . DIRECTORY_SEPARATOR . '.tomos-members-' . bin2hex(random_bytes(12)) . '.tmp';
-                if (@file_put_contents($tmp, $plan['updated'], LOCK_EX) === false) {
-                    throw new \RuntimeException('一括変更用の一時ファイルを作成できませんでした。');
+            $pages = self::pages($config);
+            $base = realpath((string) (($config['paths']['content_dir'] ?? '') ?: dirname(__DIR__) . '/content'));
+            if ($pages === null || $base === false) {
+                throw new \RuntimeException('Could not inspect articles.');
+            }
+            $changes = [];
+            foreach ($pages as $page) {
+                $relative = (string) ($page['path'] ?? '');
+                if (!Security::isSafeRelativePath($relative) || !Security::hasAllowedExtension($relative, ['md'])) {
+                    throw new \RuntimeException('Unsafe article path.');
                 }
-                @chmod($tmp, $plan['mode']);
-                $staged[] = ['tmp' => $tmp, 'plan' => $plan];
-            }
-
-            foreach ($staged as $item) {
-                if (!@rename($item['tmp'], $item['plan']['path'])) {
-                    throw new \RuntimeException('一括変更を保存できませんでした。');
+                $file = $base . '/' . $relative;
+                if (realpath($file) !== $file || is_link($file) || !is_file($file)) {
+                    throw new \RuntimeException('Unsafe article file.');
                 }
-                $committed[] = $item['plan'];
-            }
-        } catch (\Throwable $exception) {
-            foreach (array_reverse($committed) as $plan) {
-                $restore = dirname($plan['path']) . DIRECTORY_SEPARATOR . '.tomos-members-restore-' . bin2hex(random_bytes(12)) . '.tmp';
-                if (@file_put_contents($restore, $plan['original'], LOCK_EX) === false) {
-                    $rollbackOk = false;
-                    continue;
+                $before = @file_get_contents($file);
+                if (!is_string($before)) {
+                    throw new \RuntimeException('Could not read article.');
                 }
-                @chmod($restore, $plan['mode']);
-                if (!@rename($restore, $plan['path'])) {
-                    @unlink($restore);
-                    $rollbackOk = false;
+                $current = self::articleVisibility($page['visibility'] ?? null);
+                $after = $before;
+                if ($current === null || !MembersAccessPolicy::isAllowedBySite($target, $current)) {
+                    $count++;
+                    $after = MembersArticleVisibility::set($before, $target);
+                    if (!is_string($after)) {
+                        throw new \RuntimeException('Could not change article visibility.');
+                    }
+                }
+                // Also protect existing restricted articles with legacy media.
+                if ($after !== $before || MembersPrivateAttachments::localMediaReferences($before, (string) ($config['site']['url'] ?? '')) !== []) {
+                    $changes[$relative] = ['before' => $before, 'after' => $after];
                 }
             }
-            foreach ($staged as $item) {
-                @unlink($item['tmp']);
+            if ($expectedCount !== null && $count !== $expectedCount) {
+                return ['ok' => false, 'count' => $count, 'error' => '対象記事数が変わりました。もう一度確認してください。'];
             }
-            if ($rollbackOk) {
-                @unlink($lockPath);
-            }
-            return [
-                'ok' => false,
-                'count' => count($committed),
-                'error' => $rollbackOk
-                    ? $exception->getMessage()
-                    : '一括変更の復元に失敗しました。漏えい防止のため閲覧を制限したままにしています。',
-            ];
+            $documentRoot = (string) ($_SERVER['DOCUMENT_ROOT'] ?? '');
+            MembersPrivateAttachments::provision($config, $documentRoot);
+            (new MembersAttachmentMigration($config, $documentRoot))->protectAndSave($changes, [], $commitSettings, $target);
+            return ['ok' => true, 'count' => $count, 'error' => ''];
+        } catch (\Throwable $failure) {
+            error_log('Tomos Members site visibility: ' . $failure->getMessage());
+            return ['ok' => false, 'count' => 0, 'error' => '公開範囲を変更できませんでした。添付ファイルの自動保護または設定の保存に失敗しました。再試行しても解決しない場合は管理者にご相談ください。'];
+        } finally {
+            @unlink($lockPath);
         }
-
-        foreach ($staged as $item) {
-            @unlink($item['tmp']);
-        }
-        foreach ($plans as $plan) {
-            clearstatcache(true, $plan['path']);
-        }
-        if (!@unlink($lockPath)) {
-            return ['ok' => false, 'count' => count($plans), 'error' => '公開範囲変更ロックを解除できませんでした。閲覧制限は維持されています。'];
-        }
-        return ['ok' => true, 'count' => count($plans), 'error' => ''];
     }
 
     private static function pages(array $config): ?array
