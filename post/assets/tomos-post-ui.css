@@ -1685,3 +1685,67 @@ summary::-webkit-details-marker {
   background: #8f3029 !important;
   border-color: #8f3029 !important;
 }
+
+/* Tomos Members: use the shared Post palette and controls, with a compact login layout. */
+body.members-auth {
+  padding: clamp(32px, 9vh, 88px) 20px 40px !important;
+}
+
+.members-auth-main {
+  box-sizing: border-box;
+  margin: 0 auto;
+  max-width: 440px;
+  width: 100%;
+}
+
+.members-auth-intro {
+  color: var(--tomos-text-secondary);
+  margin: 1rem 0 1.75rem;
+}
+
+.members-auth-form {
+  border-top: 1px solid var(--tomos-ui-rule);
+  margin: 0;
+  padding-top: 1.25rem;
+}
+
+.members-auth-form label {
+  margin-top: 0;
+}
+
+.members-auth-form input[type="text"],
+.members-auth-form button {
+  width: 100% !important;
+}
+
+.members-auth-form input[type="text"] {
+  min-height: 46px;
+}
+
+.members-auth-form .hint {
+  margin: 0.4rem 0 1.2rem;
+}
+
+.members-auth-form button {
+  justify-content: center;
+  min-height: 46px;
+}
+
+.members-auth .errors {
+  list-style-position: inside;
+}
+
+.members-auth-return {
+  margin: 1.5rem 0 0;
+  text-align: center;
+}
+
+.members-auth-return a {
+  color: var(--tomos-text-secondary);
+  font-size: 0.92rem;
+  text-underline-offset: 0.2em;
+}
+
+.members-auth-return a:hover {
+  color: var(--tomos-accent);
+}

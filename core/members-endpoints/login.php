@@ -33,15 +33,68 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
   }catch(Throwable $e){$errors[]='Bluesky認証を開始できませんでした。アカウント名とサーバー設定を確認してください。';}
  }else{http_response_code(400);$errors[]='要求を処理できませんでした。';}
 }
-$token=Tomos\MembersSession::csrfToken();$action=Tomos\MembersSession::publicPath($config,'/members/login/');
+$token = Tomos\MembersSession::csrfToken();
+$action = Tomos\MembersSession::publicPath($config, '/members/login/');
+$stylesheet = Tomos\MembersSession::publicPath($config, '/post/assets/tomos-post-ui.css');
+$home = Tomos\MembersSession::publicPath($config, '/');
+$escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+$entered = is_string($_POST['identifier'] ?? null) ? trim($_POST['identifier']) : '';
 ?>
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Blueskyでログイン - Tomos Members</title></head><body><main>
-<h1>Tomos Members</h1><p>Blueskyアカウントで本人確認します。パスワードはTomosに入力・保存されません。</p>
-<?php if($status==='connected'):?><p role="status">認証しました。</p><?php elseif($status==='denied'):?><p role="status">認証はキャンセルされました。</p><?php elseif($status==='failed'):?><p role="alert">認証を完了できませんでした。もう一度お試しください。</p><?php endif;?>
-<?php if($errors!==[]):?><ul role="alert"><?php foreach($errors as $error):?><li><?=htmlspecialchars($error,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?></li><?php endforeach;?></ul><?php endif;?>
-<?php if($identity!==null):?>
-<p>ログイン中: <?=htmlspecialchars($identity['handle']!==''?$identity['handle']:$identity['did'],ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?></p>
-<form method="post" action="<?=htmlspecialchars($action,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?>"><input type="hidden" name="_token" value="<?=htmlspecialchars($token,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?>"><input type="hidden" name="action" value="logout"><button type="submit">ログアウト</button></form>
-<?php else:?>
-<form method="post" action="<?=htmlspecialchars($action.'?return_to='.rawurlencode($return),ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?>"><input type="hidden" name="_token" value="<?=htmlspecialchars($token,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?>"><input type="hidden" name="action" value="login"><label for="identifier">BlueskyハンドルまたはDID</label><input id="identifier" name="identifier" type="text" autocomplete="username" required><button type="submit">Blueskyでログイン</button></form>
-<?php endif;?></main></body></html>
+<!doctype html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex,nofollow">
+    <title>Blueskyでログイン - Tomos Members</title>
+    <link rel="stylesheet" href="<?= $escape($stylesheet) ?>">
+</head>
+<body class="members-auth">
+<main class="members-auth-main">
+    <h1>Tomos Members</h1>
+    <?php if ($identity === null): ?>
+        <p class="members-auth-intro">Blueskyアカウントでログインしてください。パスワードはTomosに入力・保存されません。</p>
+    <?php endif; ?>
+    <?php if ($status === 'connected'): ?>
+        <p class="success" role="status">認証しました。</p>
+    <?php elseif ($status === 'denied'): ?>
+        <p class="notice" role="status">認証はキャンセルされました。</p>
+    <?php elseif ($status === 'failed'): ?>
+        <p class="errors" role="alert">認証を完了できませんでした。もう一度お試しください。</p>
+    <?php endif; ?>
+    <?php if ($errors !== []): ?>
+        <ul class="errors" role="alert">
+            <?php foreach ($errors as $error): ?>
+                <li><?= $escape($error) ?></li>
+            <?php endforeach; ?>
+        </ul>
+    <?php endif; ?>
+    <?php if ($identity !== null): ?>
+        <p class="members-auth-intro">
+            <?php if ($identity['handle'] !== ''): ?>
+                <?= $escape($identity['handle']) ?> でログインしています。
+            <?php else: ?>
+                Blueskyでログインしています。
+            <?php endif; ?>
+        </p>
+        <form class="members-auth-form" method="post" action="<?= $escape($action) ?>">
+            <input type="hidden" name="_token" value="<?= $escape($token) ?>">
+            <input type="hidden" name="action" value="logout">
+            <button type="submit" class="secondary">ログアウト</button>
+        </form>
+    <?php else: ?>
+        <form class="members-auth-form" method="post" action="<?= $escape($action . '?return_to=' . rawurlencode($return)) ?>">
+            <input type="hidden" name="_token" value="<?= $escape($token) ?>">
+            <input type="hidden" name="action" value="login">
+            <label for="identifier">Blueskyアカウント</label>
+            <input id="identifier" name="identifier" type="text" value="<?= $escape($entered) ?>"
+                   placeholder="example.bsky.social" autocomplete="username" autocapitalize="none" spellcheck="false"
+                   aria-describedby="identifier-help" required>
+            <p id="identifier-help" class="hint">例：example.bsky.social、example.com</p>
+            <button type="submit">Blueskyでログイン</button>
+        </form>
+    <?php endif; ?>
+    <p class="members-auth-return"><a href="<?= $escape($home) ?>">サイトに戻る</a></p>
+</main>
+</body>
+</html>

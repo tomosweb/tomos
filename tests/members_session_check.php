@@ -54,6 +54,16 @@ try {
     sessionCheck(MembersSession::normalizeReturnTo('/article/#fragment') === '/', 'fragment return URL must be rejected');
     sessionCheck(MembersSession::publicPath($config, 'members/login/') === '/tomos-edit/members/login/', 'public paths must preserve subdirectory installation');
 
+    $loginSource = (string) file_get_contents(dirname(__DIR__) . '/core/members-endpoints/login.php');
+    $stylesheet = (string) file_get_contents(dirname(__DIR__) . '/post/assets/tomos-post-ui.css');
+    sessionCheck(strpos($loginSource, 'Blueskyアカウント</label>') !== false, 'login labels the account without technical identifiers');
+    sessionCheck(strpos($loginSource, 'BlueskyハンドルまたはDID') === false, 'the old technical label is absent');
+    sessionCheck(strpos($loginSource, 'placeholder="example.bsky.social"') !== false, 'login gives a handle example');
+    sessionCheck(strpos($loginSource, "'/post/assets/tomos-post-ui.css'") !== false
+        && strpos($stylesheet, '.members-auth-main') !== false, 'login uses the shared Tomos visual system');
+    sessionCheck(strpos($loginSource, 'name="_token"') !== false && strpos($loginSource, "rawurlencode(\$return)") !== false,
+        'login retains CSRF and destination parameters');
+
     echo "members_session_check: OK\n";
 } finally {
     if (session_status() === PHP_SESSION_ACTIVE) {
