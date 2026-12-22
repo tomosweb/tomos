@@ -6,6 +6,9 @@ namespace Tomos;
 
 foreach ([
     'Security' => 'Security.php',
+    'MembersPrivateAttachments' => 'MembersPrivateAttachments.php',
+    'MembersAccessPolicy' => 'MembersAccessPolicy.php',
+    'MembersArticleVisibility' => 'MembersArticleVisibility.php',
     'FrontMatterParser' => 'FrontMatterParser.php',
     'SeoMetadata' => 'SeoMetadata.php',
     'Route' => 'Router.php',
@@ -126,6 +129,7 @@ final class PostUpload
     private string $cacheDir;
     private string $rootDir;
     private array $site;
+    private array $members;
     private SiteBrandingAssets $siteBrandingAssets;
     private bool $htmlCacheEnabled;
     private bool $includeDrafts;
@@ -143,11 +147,14 @@ final class PostUpload
         $this->contentDir = (string) (($config['paths']['content_dir'] ?? '') ?: ($rootDir . DIRECTORY_SEPARATOR . 'content'));
         $this->cacheDir = (string) (($config['paths']['cache_dir'] ?? '') ?: ($rootDir . DIRECTORY_SEPARATOR . 'cache'));
         $this->site = is_array($config['site'] ?? null) ? $config['site'] : [];
+        $this->members = is_array($config['members'] ?? null) ? $config['members'] : [];
         $this->siteBrandingAssets = new SiteBrandingAssets($this->rootDir);
         $this->htmlCacheEnabled = (bool) ($config['features']['html_cache'] ?? false);
         $this->includeDrafts = (bool) ($config['metadata']['include_drafts'] ?? false);
         $this->frontMatterParser = new FrontMatterParser();
-        $tempStore = new PostUploadTempStore($this->cacheDir);
+        $tempStore = new PostUploadTempStore(
+            MembersPrivateAttachments::stagingRoot($config, $this->cacheDir)
+        );
         $this->editableMarkdown = new PostEditableMarkdown($config, $rootDir);
         $this->submissionPreparer = new PostSubmissionPreparer($this->editableMarkdown);
         $this->inbox = new PostInbox($config, $rootDir);
@@ -166,7 +173,8 @@ final class PostUpload
             $this->htmlCacheEnabled,
             $this->includeDrafts,
             $this->site,
-            rtrim($rootDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'storage' . DIRECTORY_SEPARATOR . 'image-processing-diagnostics.log'
+            rtrim($rootDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'storage' . DIRECTORY_SEPARATOR . 'image-processing-diagnostics.log',
+            $config
         );
         if ($socialProvider === null) {
             try {
@@ -188,15 +196,19 @@ final class PostUpload
         );
     }
 
-    public function handle(array $file, string $folderInput, string $fileNameInput, ?string $sessionId = null, array $imageFiles = [], array $omittedImages = [], bool $trustedStagedImages = false, string $submissionId = ''): PostUploadResult
+    public function handle(array $file, string $folderInput, string $fileNameInput, ?string $sessionId = null, array $imageFiles = [], array $omittedImages = [], bool $trustedStagedImages = false, string $submissionId = '', ?string $requestedVisibility = null): PostUploadResult
     {
         $input = PostUploadInput::read($file);
         if (!$input->canContinue) {
             return new PostUploadResult(false, $input->errors);
         }
 
+        $content = $this->applyRequestedVisibility($input->content, $requestedVisibility);
+        if (!is_string($content)) {
+            return new PostUploadResult(false, ['記事の公開範囲を確認できませんでした。']);
+        }
         return $this->handlePreparedContent(
-            $input->content,
+            $content,
             $input->originalFileName,
             $folderInput,
             $fileNameInput,
@@ -208,15 +220,19 @@ final class PostUpload
         );
     }
 
-    public function handleDeferredSocial(array $file, string $folderInput, string $fileNameInput, ?string $sessionId = null, array $imageFiles = [], array $omittedImages = [], bool $trustedStagedImages = false, string $submissionId = ''): PostUploadResult
+    public function handleDeferredSocial(array $file, string $folderInput, string $fileNameInput, ?string $sessionId = null, array $imageFiles = [], array $omittedImages = [], bool $trustedStagedImages = false, string $submissionId = '', ?string $requestedVisibility = null): PostUploadResult
     {
         $input = PostUploadInput::read($file);
         if (!$input->canContinue) {
             return new PostUploadResult(false, $input->errors);
         }
 
+        $content = $this->applyRequestedVisibility($input->content, $requestedVisibility);
+        if (!is_string($content)) {
+            return new PostUploadResult(false, ['記事の公開範囲を確認できませんでした。']);
+        }
         return $this->handlePreparedContent(
-            $input->content,
+            $content,
             $input->originalFileName,
             $folderInput,
             $fileNameInput,
@@ -238,13 +254,18 @@ final class PostUpload
         array $imageFiles = [],
         array $omittedImages = [],
         bool $trustedStagedImages = false,
-        string $submissionId = ''
+        string $submissionId = '',
+        ?string $requestedVisibility = null
     ): PostUploadResult {
         if ($content === '') {
             return new PostUploadResult(false, ['空のファイルは投稿できません。']);
         }
         if (strlen($content) > PostUploadInput::MAX_BYTES) {
             return new PostUploadResult(false, ['ファイルサイズが大きすぎます。Markdownは1MBまでです。']);
+        }
+        $content = $this->applyRequestedVisibility($content, $requestedVisibility);
+        if (!is_string($content)) {
+            return new PostUploadResult(false, ['記事の公開範囲を確認できませんでした。']);
         }
         return $this->handlePreparedContent(
             $content,
@@ -269,13 +290,18 @@ final class PostUpload
         array $imageFiles = [],
         array $omittedImages = [],
         bool $trustedStagedImages = false,
-        string $submissionId = ''
+        string $submissionId = '',
+        ?string $requestedVisibility = null
     ): PostUploadResult {
         if ($content === '') {
             return new PostUploadResult(false, ['空のファイルは投稿できません。']);
         }
         if (strlen($content) > PostUploadInput::MAX_BYTES) {
             return new PostUploadResult(false, ['ファイルサイズが大きすぎます。Markdownは1MBまでです。']);
+        }
+        $content = $this->applyRequestedVisibility($content, $requestedVisibility);
+        if (!is_string($content)) {
+            return new PostUploadResult(false, ['記事の公開範囲を確認できませんでした。']);
         }
         return $this->handlePreparedContent(
             $content,
@@ -331,6 +357,22 @@ final class PostUpload
         $warnings = array_merge($publish->warnings, $this->publisher->rebuildIndexes($contentPath));
         $result = new PostUploadResult(true, [], $warnings, $contentPath, $this->urlFromContentPath($contentPath), $this->absolutePublicUrl($this->urlFromContentPath($contentPath)), basename($contentPath), basename($contentPath), false, '', '', (string) ($metadata['title'] ?? ''), '', 'draft_publish', '', 0);
         return $this->attachSocialResult($result, $published);
+    }
+
+    private function applyRequestedVisibility(string $markdown, ?string $requested): ?string
+    {
+        if ($requested === null || trim($requested) === '') {
+            return $markdown;
+        }
+        $normalized = MembersAccessPolicy::normalize($requested);
+        if ($normalized === null) {
+            return null;
+        }
+        $updated = MembersArticleVisibility::set($markdown, $normalized);
+        if (!is_string($updated)) {
+            return null;
+        }
+        return $updated;
     }
 
     private function handlePreparedContent(
@@ -425,6 +467,30 @@ final class PostUpload
         }
 
         $contentPath = ($folder === '' ? '' : $folder . '/') . $safeFileName;
+        $currentMarkdown = '';
+        $existingArticle = false;
+        if ($isEditable && !empty($editable['source_exists'])) {
+            $currentMarkdown = (string) ($editable['current_markdown'] ?? '');
+            $existingArticle = true;
+        } elseif (is_file($targetPath) && !is_link($targetPath)) {
+            $loadedCurrent = @file_get_contents($targetPath);
+            if (!is_string($loadedCurrent)) {
+                return new PostUploadResult(false, ['既存記事の公開範囲を安全に確認できません。']);
+            }
+            $currentMarkdown = $loadedCurrent;
+            $existingArticle = true;
+        }
+        $visibilityResult = MembersArticleVisibility::prepare(
+            $content,
+            $currentMarkdown,
+            $existingArticle,
+            $this->members
+        );
+        if (empty($visibilityResult['ok'])) {
+            return new PostUploadResult(false, [(string) ($visibilityResult['error'] ?? '記事の公開範囲を確認できませんでした。')]);
+        }
+        $content = (string) $visibilityResult['content'];
+
         if ($isEditable) {
             return $this->resultFromConflictDecision($this->conflictManager->prepareEditableConfirmation(
                 $editable,

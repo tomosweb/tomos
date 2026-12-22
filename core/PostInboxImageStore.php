@@ -26,10 +26,10 @@ final class PostInboxImageStore
     private string $assetDir;
     private string $inboxDir;
 
-    public function __construct(string $inboxDir)
+    public function __construct(string $inboxDir, ?string $assetBase = null)
     {
         $this->inboxDir = rtrim($inboxDir, DIRECTORY_SEPARATOR);
-        $this->assetDir = $this->inboxDir . DIRECTORY_SEPARATOR . '.publisher-assets';
+        $this->assetDir = rtrim($assetBase ?? $this->inboxDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . '.publisher-assets';
     }
 
     /** @param string[] $expectedImages @return array<string,mixed> */

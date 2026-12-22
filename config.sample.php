@@ -19,6 +19,8 @@ return [
 
     'paths' => [
         'content_dir' => __DIR__ . '/content',
+        // Optional existing absolute directory outside the web document root, for Members private attachments.
+        // 'members_private_dir' => '/path/outside/webroot/tomos-members',
         'cache_dir' => __DIR__ . '/cache',
         'theme_dir' => __DIR__ . '/themes',
     ],
