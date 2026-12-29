@@ -81,6 +81,14 @@ $config = [
     'paths' => ['content_dir' => $contentDir, 'cache_dir' => $cacheDir, 'members_private_dir' => $private],
     'members' => ['site_visibility' => 'public', 'owner_did' => 'did:plc:owner'],
 ];
+// A broken rebuildable index must not permit a site-wide narrowing without its marker.
+mkdir($cacheDir, 0775, true);
+file_put_contents($cacheDir . '/index', 'blocked index', LOCK_EX);
+$beforeBlocked = file_get_contents($contentDir . '/public.md');
+$blocked = MembersSiteVisibilityManager::narrow($config, 'followers', 1);
+membersSiteVisibilityCheck(empty($blocked['ok']), 'narrowing must fail safely when its marker directory cannot be created');
+membersSiteVisibilityCheck(file_get_contents($contentDir . '/public.md') === $beforeBlocked && is_file($contentDir . '/images/site.png'), 'blocked narrowing must preserve article and image');
+unlink($cacheDir . '/index');
 $preview = MembersSiteVisibilityManager::preview($config, 'followers');
 membersSiteVisibilityCheck(!empty($preview['ok']) && (int) $preview['count'] === 1, 'preview must count only articles broader than the target');
 

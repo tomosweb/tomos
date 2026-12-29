@@ -32,7 +32,10 @@ final class MembersSiteVisibilityManager
     /** Serialize site-level visibility changes and regular article saves, even before a private store exists. */
     public static function acquireWriteLock(string $cacheDir)
     {
-        $directory = rtrim($cacheDir, DIRECTORY_SEPARATOR) . '/index';
+        // The cache index is rebuildable and can be temporarily unavailable.
+        // Keep the publication mutex independent so public saves can report an
+        // index warning without bypassing the Members narrowing marker or lock.
+        $directory = rtrim($cacheDir, DIRECTORY_SEPARATOR);
         if (!is_dir($directory) && !@mkdir($directory, 0775, true) && !is_dir($directory)) {
             throw new \RuntimeException('Could not prepare the publication lock.');
         }
