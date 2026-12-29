@@ -1,0 +1,24 @@
+name: PHP 8.2 vs 8.3 differential (Members Write handoff)
+on:
+  push:
+    branches: ['verify/php83-20261229-members-baseline']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.3']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: openssl, mbstring, zip, gd
+          coverage: none
+      - name: PHP version
+        run: php -v
+      - name: Write image handoff regression
+        run: php tests/post_write_image_handoff_check.php
