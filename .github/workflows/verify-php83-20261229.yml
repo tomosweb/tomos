@@ -1,0 +1,35 @@
+name: PHP 8.3 verification (theme-labo 0.6.7)
+on:
+  push:
+    branches: ['verify/php83-20261229-theme-labo']
+permissions:
+  contents: read
+jobs:
+  legacy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: openssl, mbstring, zip, gd
+          coverage: none
+      - name: Verify PHP 8.3
+        run: |
+          php -v
+          php -r 'exit(PHP_MAJOR_VERSION === 8 && PHP_MINOR_VERSION === 3 ? 0 : 1);'
+      - name: Syntax
+        run: find . -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Legacy Markdown parser regression
+        run: php tests/markdown_parser_youtube_check.php
+      - name: Local public rendering smoke test
+        run: |
+          php -r '$c=require "config.sample.php"; $c["setup_completed"]=true;$c["site"]["url"]="http://127.0.0.1:8090";file_put_contents("config.php","<?php return ".var_export($c,true).";");'
+          php -S 127.0.0.1:8090 index.php >/tmp/tomos-legacy.log 2>&1 &
+          trap 'cat /tmp/tomos-legacy.log' EXIT
+          for attempt in {1..10}; do
+            if curl --fail --silent --show-error http://127.0.0.1:8090/ >/tmp/tomos-legacy.html; then break; fi
+            sleep 1
+          done
+          test -s /tmp/tomos-legacy.html
+          ! grep -q 'Tomos Error' /tmp/tomos-legacy.html
