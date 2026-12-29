@@ -39,7 +39,9 @@ jobs:
           tools: composer:v2
 
       - name: Verify PHP 8.3
-        run: php -v && php -r 'exit(PHP_MAJOR_VERSION === 8 && PHP_MINOR_VERSION === 3 ? 0 : 1);'
+        run: |
+          php -v
+          php -r 'exit(PHP_MAJOR_VERSION === 8 && PHP_MINOR_VERSION === 3 ? 0 : 1);'
 
       - name: PHP lint
         shell: bash
