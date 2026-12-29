@@ -6,6 +6,7 @@ $root = dirname(__DIR__);
 $targetVersion = trim((string) file_get_contents($root . '/VERSION'));
 $fromVersion = trim((string) (getenv('TOMOS_RELEASE_FROM_VERSION') ?: ''));
 $fromRef = trim((string) (getenv('TOMOS_RELEASE_FROM_REF') ?: ''));
+$installMembersRoutes = $fromVersion === '1.1.16' && $targetVersion === '1.1.17';
 if ($fromVersion === '' || preg_match('/\A[0-9]+(?:\.[0-9]+)*\z/', $fromVersion) !== 1) {
     throw new RuntimeException('TOMOS_RELEASE_FROM_VERSION must be provided as a stable version');
 }
@@ -57,8 +58,10 @@ try {
         . ' ' . escapeshellarg('--from=' . $fromVersion)
         . ' ' . escapeshellarg('--version=' . $targetVersion)
         . ' ' . escapeshellarg('--private-key=' . $keyPath)
-        . ' ' . escapeshellarg('--output=' . $output)
-        . ' ' . escapeshellarg('--bootstrap-legacy-required-list=' . $legacyRequiredList);
+        . ' ' . escapeshellarg('--output=' . $output);
+    if (!$installMembersRoutes) {
+        $command .= ' ' . escapeshellarg('--bootstrap-legacy-required-list=' . $legacyRequiredList);
+    }
     foreach ($runtimeFiles as $runtimeFile) {
         $command .= ' ' . escapeshellarg('--file=' . $runtimeFile);
     }
@@ -97,7 +100,7 @@ try {
             checkV111Zip($zip, $root);
         }
         $expectedPaths = UpdateFileSet::packagePaths($runtimeFiles);
-        if (in_array('core/required-installed-files.txt', $runtimeFiles, true)) {
+        if (!$installMembersRoutes && in_array('core/required-installed-files.txt', $runtimeFiles, true)) {
             $expectedPaths[] = 'core/updater-pending/required-installed-files.txt';
             $expectedPaths[] = 'core/updater-pending/required-installed-files.meta.json';
         }
@@ -114,7 +117,7 @@ try {
             ];
             $payloadPath = $path === 'docs/theme/theme-rules.json'
                 ? 'core/updater-pending/theme-rules.json'
-                : ($path === 'core/required-installed-files.txt'
+                : (!$installMembersRoutes && $path === 'core/required-installed-files.txt'
                     ? 'core/updater-pending/required-installed-files.txt'
                     : (($protectedGuardPayloads[$path] ?? null)
                         ?: (array_values(array_filter($packagePaths, static fn (string $value): bool => substr($value, -4) === '.php'))[0] ?? $path)));
@@ -125,7 +128,8 @@ try {
             if (($manifest['files'][$payloadPath] ?? null) !== hash('sha256', $bytes)) {
                 throw new RuntimeException($targetVersion . ' manifest hash mismatch: ' . $path);
             }
-            if (in_array($path, ['update/index.php', 'core/UpdateService.php', 'core/UpdateLock.php', 'docs/theme/theme-rules.json', 'cache/.htaccess', 'storage/.htaccess', 'trash/.htaccess', 'core/required-installed-files.txt', 'oauth-client-metadata.json.php', 'tomos-bluesky-jwks.json.php'], true)) {
+            if ((!$installMembersRoutes || $path !== 'core/required-installed-files.txt')
+                && in_array($path, ['update/index.php', 'core/UpdateService.php', 'core/UpdateLock.php', 'docs/theme/theme-rules.json', 'cache/.htaccess', 'storage/.htaccess', 'trash/.htaccess', 'core/required-installed-files.txt', 'oauth-client-metadata.json.php', 'tomos-bluesky-jwks.json.php'], true)) {
                 $metadataPath = $path === 'docs/theme/theme-rules.json'
                     ? 'core/updater-pending/theme-rules.meta.json'
                     : ($path === 'core/required-installed-files.txt'
@@ -145,9 +149,12 @@ try {
             }
         }
         if (in_array('core/required-installed-files.txt', $runtimeFiles, true)) {
-            $legacyRequiredBytes = $zip->getFromName('files/core/required-installed-files.txt');
-            if (!is_string($legacyRequiredBytes) || $legacyRequiredBytes !== $legacyRequiredRaw) {
-                throw new RuntimeException($targetVersion . ' main update must retain the v' . $fromVersion . ' required-file list until finalize');
+            $requiredBytes = $zip->getFromName('files/core/required-installed-files.txt');
+            $expectedRequiredBytes = $installMembersRoutes
+                ? file_get_contents($root . '/core/required-installed-files.txt')
+                : $legacyRequiredRaw;
+            if (!is_string($requiredBytes) || $requiredBytes !== $expectedRequiredBytes) {
+                throw new RuntimeException($targetVersion . ' update required-file list mismatch');
             }
         } elseif ($zip->getFromName('files/core/required-installed-files.txt') !== false) {
             throw new RuntimeException($targetVersion . ' update must not include an unchanged required-file list');
@@ -181,6 +188,11 @@ try {
     $releaseNote = (string) file_get_contents($root . '/docs/releases/v' . $targetVersion . '.md');
     if (strpos($releaseNote, 'v' . $fromVersion . 'からv' . $targetVersion) === false) {
         throw new RuntimeException($targetVersion . ' release note must document the exact update transition');
+    }
+
+    if ($installMembersRoutes) {
+        $publicKey = openssl_pkey_get_details($key)['key'];
+        checkMembersUpgradeFromLegacy($root, $tmp, $fromRef, $output, $publicKey);
     }
 
     $artifactDir = trim((string) getenv('TOMOS_RELEASE_TRANSITION_ARTIFACT_DIR'));
@@ -221,6 +233,84 @@ try {
     echo "release_transition_check: OK\n";
 } finally {
     removeTree($tmp);
+}
+
+function checkMembersUpgradeFromLegacy(
+    string $source,
+    string $tmp,
+    string $fromRef,
+    string $package,
+    string $publicKey
+): void {
+    $installation = $tmp . '/v1.1.16';
+    mkdir($installation, 0700);
+    $archive = $tmp . '/baseline.tar';
+    $git = 'git -C ' . escapeshellarg($source);
+    exec($git . ' archive --format=tar -o ' . escapeshellarg($archive) . ' ' . escapeshellarg($fromRef), $ignored, $status);
+    if ($status !== 0) {
+        throw new RuntimeException('could not archive the legacy installation');
+    }
+    exec('tar -xf ' . escapeshellarg($archive) . ' -C ' . escapeshellarg($installation), $ignored, $status);
+    if ($status !== 0) {
+        throw new RuntimeException('could not extract the legacy installation');
+    }
+
+    // Match the deployed copy, where the three physical endpoint files were absent.
+    removeTree($installation . '/members');
+    foreach (['update-tmp', 'update-backups', 'update-logs'] as $directory) {
+        $storagePath = $installation . '/storage/' . $directory;
+        if (!is_dir($storagePath) && !mkdir($storagePath, 0700, true)) {
+            throw new RuntimeException('could not prepare the legacy update storage');
+        }
+    }
+    file_put_contents($installation . '/update/public-key.pem', $publicKey);
+    exec('cp -R ' . escapeshellarg($source . '/core/webauthn/vendor') . ' '
+        . escapeshellarg($installation . '/core/webauthn/vendor'), $ignored, $status);
+    if ($status !== 0) {
+        throw new RuntimeException('could not copy installed WebAuthn dependencies to the legacy fixture');
+    }
+
+    require_once $installation . '/core/UpdateLock.php';
+    require_once $installation . '/core/UpdateService.php';
+    require_once $installation . '/core/InstalledIntegrityVerifier.php';
+    $service = new Tomos\UpdateService($installation);
+    if ($service->currentVersion() !== '1.1.16') {
+        throw new RuntimeException('incorrect legacy fixture version');
+    }
+    $summary = $service->stageDownloadedPackage($package, 'members-transition', '1.1.16', '1.1.17');
+    (new Tomos\InstalledIntegrityVerifier($installation))->verifyAfterUpdate(
+        $service->apply($summary['id'], 'members-transition')
+    );
+    if ($service->currentVersion() !== '1.1.17') {
+        throw new RuntimeException('the legacy updater did not retain v1.1.17');
+    }
+
+    $siteUrl = 'https://example.test/tomos-edit';
+    file_put_contents($installation . '/config.php', '<?php return ' . var_export([
+        'site' => ['url' => $siteUrl, 'base_path' => '/tomos-edit'],
+    ], true) . ';');
+
+    $entrypoint = $installation . '/index.php';
+    foreach ([
+        '/members/login/' => 'name="identifier"',
+        '/members/auth/callback/' => 'OAuth state',
+        '/members/oauth-client-metadata.json.php' => 'redirect_uris',
+    ] as $path => $expectedBody) {
+        $code = '$_SERVER["REQUEST_URI"] = ' . var_export('/tomos-edit' . $path, true)
+            . '; $_SERVER["REQUEST_METHOD"] = "GET"; require ' . var_export($entrypoint, true) . ';';
+        $body = shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code));
+        if (!is_string($body) || strpos($body, $expectedBody) === false) {
+            throw new RuntimeException('the updated front controller did not serve ' . $path);
+        }
+        if ($path === '/members/oauth-client-metadata.json.php') {
+            $metadata = json_decode($body, true);
+            if (($metadata['client_id'] ?? '') !== $siteUrl . $path
+                || ($metadata['redirect_uris'] ?? []) !== [$siteUrl . '/members/auth/callback/']
+            ) {
+                throw new RuntimeException('the Members OAuth URLs changed after the Browser Update');
+            }
+        }
+    }
 }
 
 function removeTree(string $path): void

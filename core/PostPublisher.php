@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Tomos;
 
+require_once __DIR__ . '/MembersAttachmentMigration.php';
+require_once __DIR__ . '/MembersSiteVisibilityManager.php';
+
 final class PostPublishResult
 {
     public bool $ok;
@@ -34,6 +37,7 @@ final class PostPublisher
     private array $site;
     private string $imageDiagnosticLogPath;
     private ?array $freshImageReferenceIndex = null;
+    private array $config;
 
     public function __construct(
         string $contentDir,
@@ -42,7 +46,8 @@ final class PostPublisher
         bool $htmlCacheEnabled,
         bool $includeDrafts,
         array $site,
-        string $imageDiagnosticLogPath = ''
+        string $imageDiagnosticLogPath = '',
+        array $config = []
     ) {
         $this->contentDir = $contentDir;
         $this->cacheDir = $cacheDir;
@@ -51,6 +56,7 @@ final class PostPublisher
         $this->includeDrafts = $includeDrafts;
         $this->site = $site;
         $this->imageDiagnosticLogPath = $imageDiagnosticLogPath;
+        $this->config = $config;
     }
 
     /**
@@ -60,52 +66,113 @@ final class PostPublisher
      */
     public function publishNew(string $targetPath, string $content, array $images, string $folder, bool $addInitialPublishedMetadata = true): PostPublishResult
     {
-        $imageSave = $this->saveImages($images, $folder);
-        if ($imageSave['error'] !== '') {
-            return new PostPublishResult(false, [$imageSave['error']]);
-        }
-
         if ($addInitialPublishedMetadata) {
             $content = $this->withInitialPublishedMetadata($content);
         }
-        $saveError = $this->writeNewFile($targetPath, $content);
-        if ($saveError !== '') {
-            $rollbackOk = $this->rollbackImageChanges($imageSave['created'], $imageSave['replaced']);
-            $errors = [$saveError];
-            if (!$rollbackOk) {
-                $errors[] = '画像の自動復元を完了できませんでした。管理者による確認が必要です。';
-            }
-            return new PostPublishResult(false, $errors);
-        }
-
-        $warnings = array_merge($imageSave['warnings'], $this->commitImageChanges($imageSave['replaced']));
-        return new PostPublishResult(true, [], array_values(array_unique($warnings)));
+        return $this->saveArticle($targetPath, $content, $images, $folder, false);
     }
 
-    /**
-     * Replace an existing Markdown file and save its already-prepared images.
-     *
-     * @param array<string,string> $images
-     */
+    /** @param array<string,string> $images */
     public function updateExisting(string $targetPath, string $content, array $images, string $folder): PostPublishResult
     {
-        $imageSave = $this->saveImages($images, $folder);
-        if ($imageSave['error'] !== '') {
-            return new PostPublishResult(false, [$imageSave['error']]);
-        }
+        return $this->saveArticle($targetPath, $content, $images, $folder, true);
+    }
 
-        $replaceError = $this->replaceFileSafely($targetPath, $content);
-        if ($replaceError !== '') {
-            $rollbackOk = $this->rollbackImageChanges($imageSave['created'], $imageSave['replaced']);
-            $errors = [$replaceError];
-            if (!$rollbackOk) {
-                $errors[] = '画像の自動復元を完了できませんでした。管理者による確認が必要です。';
+    /** @param array<string,string> $images */
+    private function saveArticle(string $targetPath, string $content, array $images, string $folder, bool $replace): PostPublishResult
+    {
+        $store = null;
+        $lock = null;
+        $publicationLock = null;
+        try {
+            $publicationLock = MembersSiteVisibilityManager::acquireWriteLock($this->cacheDir);
+            $metadata = $this->frontMatterParser->parse($content)['metadata'];
+            $siteVisibility = MembersAccessPolicy::siteVisibility($this->config['members']['site_visibility'] ?? null);
+            $restricted = ($metadata['visibility'] ?? $siteVisibility) !== MembersAccessPolicy::PUBLIC
+                || $siteVisibility !== MembersAccessPolicy::PUBLIC;
+            $checkWritable = function (): void {
+                $path = rtrim($this->cacheDir, DIRECTORY_SEPARATOR) . '/index/members-narrowing.json';
+                if (file_exists($path) || is_link($path)) {
+                    throw new \RuntimeException('Site visibility is being changed.');
+                }
+                // An HTTP request started before a settings change must not publish
+                // with its stale visibility configuration after the lock is released.
+                $configPath = dirname(__DIR__) . '/config.php';
+                if (is_file($configPath)) {
+                    $latest = require $configPath;
+                    if (is_array($latest) && realpath((string) ($latest['paths']['content_dir'] ?? '')) === realpath($this->contentDir)
+                        && MembersAccessPolicy::siteVisibility($latest['members']['site_visibility'] ?? null)
+                            !== MembersAccessPolicy::siteVisibility($this->config['members']['site_visibility'] ?? null)) {
+                        throw new \RuntimeException('Site visibility has changed.');
+                    }
+                }
+            };
+            $checkWritable();
+            if ($restricted) {
+                $documentRoot = (string) ($_SERVER['DOCUMENT_ROOT'] ?? '');
+                MembersPrivateAttachments::provision($this->config, $documentRoot);
+                $article = ($folder === '' ? '' : $folder . '/') . basename($targetPath);
+                if (realpath(dirname($targetPath)) . '/' . basename($targetPath) !== realpath($this->contentDir) . '/' . $article) {
+                    throw new \RuntimeException('Invalid target path.');
+                }
+                $previous = $replace ? @file_get_contents($targetPath) : null;
+                if ($replace && !is_string($previous)) {
+                    throw new \RuntimeException('Could not inspect the previous article.');
+                }
+                $uploads = [];
+                foreach ($images as $name => $source) {
+                    if (preg_match('/\Atms-[a-f0-9]{16}\.(jpg|jpeg|png|gif|webp)\z/', (string) $name) !== 1) {
+                        throw new \RuntimeException('Invalid image name.');
+                    }
+                    $uploads['images/' . $name] = $source;
+                }
+                (new MembersAttachmentMigration($this->config, $documentRoot))->protectAndSave(
+                    [$article => ['before' => $previous, 'after' => $content]],
+                    [$article => $uploads],
+                    null,
+                    null,
+                    $checkWritable
+                );
+                return new PostPublishResult(true);
             }
-            return new PostPublishResult(false, $errors);
-        }
+            if (MembersPrivateAttachments::available($this->config)) {
+                $store = new MembersPrivateAttachments($this->config, (string) ($_SERVER['DOCUMENT_ROOT'] ?? ''));
+                $lock = $store->lock();
+            }
+            $checkWritable();
 
-        $warnings = array_merge($imageSave['warnings'], $this->commitImageChanges($imageSave['replaced']));
-        return new PostPublishResult(true, [], array_values(array_unique($warnings)));
+            $imageSave = $this->saveImages($images, $folder);
+            if ($imageSave['error'] !== '') {
+                return new PostPublishResult(false, [$imageSave['error']]);
+            }
+            try {
+                $checkWritable();
+            } catch (\RuntimeException $failure) {
+                $this->rollbackImageChanges($imageSave['created'], $imageSave['replaced']);
+                throw $failure;
+            }
+            $error = $replace ? $this->replaceFileSafely($targetPath, $content) : $this->writeNewFile($targetPath, $content);
+            if ($error !== '') {
+                $errors = [$error];
+                if (!$this->rollbackImageChanges($imageSave['created'], $imageSave['replaced'])) {
+                    $errors[] = '画像の自動復元を完了できませんでした。管理者による確認が必要です。';
+                }
+                return new PostPublishResult(false, $errors);
+            }
+
+            $warnings = array_merge($imageSave['warnings'], $this->commitImageChanges($imageSave['replaced']));
+            return new PostPublishResult(true, [], array_values(array_unique($warnings)));
+        } catch (\Throwable $error) {
+            error_log('Tomos Post save: ' . $error->getMessage());
+            return new PostPublishResult(false, [MembersSiteVisibilityManager::failureMessage($error)]);
+        } finally {
+            if (is_resource($lock)) {
+                fclose($lock);
+            }
+            if (is_resource($publicationLock)) {
+                fclose($publicationLock);
+            }
+        }
     }
 
     /**

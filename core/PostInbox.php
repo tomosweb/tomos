@@ -7,6 +7,7 @@ namespace Tomos;
 foreach ([
     'FrontMatterParser' => 'FrontMatterParser.php',
     'Security' => 'Security.php',
+    'MembersPrivateAttachments' => 'MembersPrivateAttachments.php',
     'PostEditableMarkdown' => 'PostEditableMarkdown.php',
     'PostBasicPage' => 'PostBasicPage.php',
     'PostSubmissionPreparer' => 'PostSubmissionPreparer.php',
@@ -89,7 +90,7 @@ final class PostInbox
         $this->frontMatterParser = new FrontMatterParser();
         $editableMarkdown = new PostEditableMarkdown($config, $rootDir);
         $this->submissionPreparer = new PostSubmissionPreparer($editableMarkdown);
-        $this->imageStore = new PostInboxImageStore($this->inboxDir);
+        $this->imageStore = new PostInboxImageStore($this->inboxDir, MembersPrivateAttachments::stagingRoot($config, $this->inboxDir));
         $this->obsidianTagNormalizer = new ObsidianTagNormalizer($this->frontMatterParser);
         $this->ensureDirectory();
     }

@@ -18,6 +18,7 @@ final class PostAuthReturnTo
         '/update/' => '/update/',
         '/post/theme/' => '/post/theme/',
         '/post/site-settings.php' => '/post/site-settings.php',
+        '/post/members-attachments.php' => '/post/members-attachments.php',
         '/post/navigation/' => '/post/navigation/',
         '/post/analytics/' => '/post/analytics/',
         '/post/social/bluesky/' => '/post/social/bluesky/',

@@ -109,6 +109,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET'
     }
 }
 
+$draftAsset = $_GET['preview_draft_asset'] ?? null;
+if ($draftAsset !== null) {
+    if (empty($_SESSION['tomos_post_authenticated'])) {
+        http_response_code(403);
+        header('Cache-Control: no-store, private');
+        exit;
+    }
+    (new Tomos\MembersAssetAccess($config))->servePrivate($draftAsset, true);
+    exit;
+}
+
 $inboxPreviewPath = trim((string) ($_GET['preview_inbox'] ?? ''));
 $inboxDownloadPath = trim((string) ($_GET['download_inbox_markdown'] ?? ($_GET['download_inbox'] ?? '')));
 $postDraftPreviewPath = trim((string) ($_GET['preview_draft'] ?? ''));
@@ -140,6 +151,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($inboxPreviewPath !== '' || $inboxD
 
     try {
         $preview = (new Tomos\PostInboxPreview($config, $rootDir))->render($read->content, $read->fileName, $isPostDraft ? $read->path : $read->fileName);
+        if ($isPostDraft) {
+            $base = (string) (($config['site']['public_base_path'] ?? '') ?: ($config['site']['base_path'] ?? ''));
+            $preview = str_replace(
+                Tomos\Security::publicUrl('/index.php?__tomos_private_asset=', $base),
+                Tomos\Security::publicUrl('/post/?preview_draft_asset=', $base),
+                $preview
+            );
+        }
     } catch (Throwable $exception) {
         http_response_code(500);
         header('Cache-Control: no-store, private');
@@ -176,10 +195,14 @@ if ($postApi !== '' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         jsonResponse(['ok' => false, 'message' => 'Tomosの更新ファイルが揃っていません。配布ファイルをすべてアップロードしてください。'], 503);
     }
     $cacheDir = (string) (($config['paths']['cache_dir'] ?? '') ?: ($rootDir . DIRECTORY_SEPARATOR . 'cache'));
-    $sessionStore = new Tomos\PostImageUploadSessionStore(
-        $cacheDir,
-        $rootDir . DIRECTORY_SEPARATOR . 'storage' . DIRECTORY_SEPARATOR . 'image-processing-diagnostics.log'
-    );
+    try {
+        $sessionStore = new Tomos\PostImageUploadSessionStore(
+            Tomos\MembersPrivateAttachments::stagingRoot($config, $cacheDir),
+            $rootDir . DIRECTORY_SEPARATOR . 'storage' . DIRECTORY_SEPARATOR . 'image-processing-diagnostics.log'
+        );
+    } catch (RuntimeException $exception) {
+        jsonResponse(['ok' => false, 'message' => '画像の一時保管先を安全に確認できませんでした。'], 503);
+    }
     if ($postApi === 'start') {
         $authWarnings = [];
         $authError = authenticatePostRequest($authRemember, $config, $rootDir, $postPasswordHash, $authWarnings);
@@ -466,7 +489,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } elseif ($action === 'finalize_staged_upload') {
                 $cacheDir = (string) (($config['paths']['cache_dir'] ?? '') ?: ($rootDir . DIRECTORY_SEPARATOR . 'cache'));
                 $sessionStore = new Tomos\PostImageUploadSessionStore(
-                    $cacheDir,
+                    Tomos\MembersPrivateAttachments::stagingRoot($config, $cacheDir),
                     $rootDir . DIRECTORY_SEPARATOR . 'storage' . DIRECTORY_SEPARATOR . 'image-processing-diagnostics.log'
                 );
                 $uploadSessionId = (string) ($_POST['upload_session_id'] ?? '');
@@ -484,9 +507,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $omittedImages = is_array($_POST['omit_images'] ?? null) ? $_POST['omit_images'] : [];
                     $handoffMarkdown = (string) ($_POST['tomos_handoff_markdown'] ?? '');
                     $handoffFilename = (string) ($_POST['tomos_handoff_filename'] ?? 'article.md');
+                    $requestedVisibility = is_string($_POST['members_article_visibility'] ?? null)
+                        ? trim((string) $_POST['members_article_visibility'])
+                        : '';
+                    $requestedVisibility = $requestedVisibility !== '' ? $requestedVisibility : null;
                     $uploadResult = $handoffMarkdown !== ''
-                        ? $upload->handleContentDeferredSocial($handoffMarkdown, $handoffFilename, (string) ($_POST['folder'] ?? ''), '', session_id(), $stagedFiles, $omittedImages, true, $submissionId)
-                        : $upload->handleDeferredSocial($_FILES['markdown_file'] ?? [], (string) ($_POST['folder'] ?? ''), '', session_id(), $stagedFiles, $omittedImages, true, $submissionId);
+                        ? $upload->handleContentDeferredSocial($handoffMarkdown, $handoffFilename, (string) ($_POST['folder'] ?? ''), '', session_id(), $stagedFiles, $omittedImages, true, $submissionId, $requestedVisibility)
+                        : $upload->handleDeferredSocial($_FILES['markdown_file'] ?? [], (string) ($_POST['folder'] ?? ''), '', session_id(), $stagedFiles, $omittedImages, true, $submissionId, $requestedVisibility);
                     if ($uploadResult->ok) {
                         $sessionStore->deleteOwned($uploadSessionId, session_id(), $submissionId);
                         $_SESSION['tomos_pending_social_content_path'] = $uploadResult->contentPath;
@@ -638,9 +665,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $omittedImages = is_array($_POST['omit_images'] ?? null) ? $_POST['omit_images'] : [];
                     $handoffMarkdown = (string) ($_POST['tomos_handoff_markdown'] ?? '');
                     $handoffFilename = (string) ($_POST['tomos_handoff_filename'] ?? 'article.md');
+                    $requestedVisibility = is_string($_POST['members_article_visibility'] ?? null)
+                        ? trim((string) $_POST['members_article_visibility'])
+                        : '';
+                    $requestedVisibility = $requestedVisibility !== '' ? $requestedVisibility : null;
                     $uploadResult = $handoffMarkdown !== ''
-                        ? $upload->handleContent($handoffMarkdown, $handoffFilename, (string) ($_POST['folder'] ?? ''), '', session_id(), [], $omittedImages, false, $submissionId)
-                        : $upload->handle($_FILES['markdown_file'] ?? [], (string) ($_POST['folder'] ?? ''), '', session_id(), [], $omittedImages, false, $submissionId);
+                        ? $upload->handleContent($handoffMarkdown, $handoffFilename, (string) ($_POST['folder'] ?? ''), '', session_id(), [], $omittedImages, false, $submissionId, $requestedVisibility)
+                        : $upload->handle($_FILES['markdown_file'] ?? [], (string) ($_POST['folder'] ?? ''), '', session_id(), [], $omittedImages, false, $submissionId, $requestedVisibility);
                     if ($uploadResult->ok) {
                         $messages[] = uploadSuccessMessage($uploadResult);
                         $warnings = array_merge($warnings, $uploadResult->warnings);
@@ -1753,6 +1784,16 @@ function renderUploadForm(string $token, array $config, string $submissionId): v
     echo '<label for="markdown_file">投稿するファイル</label>';
     echo '<input id="markdown_file" type="file" name="markdown_file" accept=".md,.markdown,.txt,text/markdown,text/plain">';
     echo '<p id="page-type-notice" class="hint" role="status" aria-live="polite">ファイルを選択すると投稿対象を表示します。</p>';
+    $members = is_array($config['members'] ?? null) ? $config['members'] : [];
+    $siteVisibility = Tomos\MembersAccessPolicy::siteVisibility(isset($members['site_visibility']) ? (string) $members['site_visibility'] : null);
+    $allowedVisibility = Tomos\MembersAccessPolicy::allowedArticleVisibilities($siteVisibility);
+    $visibilityLabels = ['public' => '一般公開', 'followers' => 'フォロワー限定', 'mutual' => '相互フォロー限定'];
+    echo '<label for="members_article_visibility">記事の公開範囲</label><select id="members_article_visibility" name="members_article_visibility">';
+    echo '<option value="">新規記事はサイト既定、更新記事は現在の設定を維持</option>';
+    foreach ($allowedVisibility as $visibility) {
+        echo '<option value="' . e($visibility) . '">' . e($visibilityLabels[$visibility] ?? $visibility) . '</option>';
+    }
+    echo '</select><p class="hint">サイト全体の公開範囲と同じか、より狭い範囲だけ選べます。</p>';
     echo '</section>';
     echo '<section class="post-block"><h3>' . tomosPostIcon('navigation') . '<span>公開先</span></h3>';
     echo '<label for="folder">保存先フォルダ</label>';

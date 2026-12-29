@@ -36,7 +36,7 @@ final class BlueskyOAuthDiscovery
         $this->http = $http ?? new BlueskyOAuthHttpClient();
     }
 
-    public function discover(string $pdsUrl): BlueskyOAuthServer
+    public function discover(string $pdsUrl, bool $requireRefreshToken = true): BlueskyOAuthServer
     {
         $pdsUrl = rtrim($pdsUrl, '/');
         $resourceResponse = $this->http->get(
@@ -83,7 +83,7 @@ final class BlueskyOAuthDiscovery
         $grantTypes = $metadata['grant_types_supported'] ?? [];
         if (!is_array($grantTypes)
             || !in_array('authorization_code', $grantTypes, true)
-            || !in_array('refresh_token', $grantTypes, true)
+            || ($requireRefreshToken && !in_array('refresh_token', $grantTypes, true))
         ) {
             throw new \RuntimeException('Authorization Server does not support the required grant types.');
         }

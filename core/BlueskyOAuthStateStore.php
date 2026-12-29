@@ -9,11 +9,14 @@ final class BlueskyOAuthStateStore
     private const RETENTION_SECONDS = 900;
     private string $dir;
 
-    public function __construct(string $rootDir)
+    public function __construct(string $rootDir, string $namespace = 'social')
     {
+        if (preg_match('/\A[a-z0-9_-]+\z/i', $namespace) !== 1) {
+            throw new \InvalidArgumentException('OAuth state namespace is invalid.');
+        }
         $this->dir = rtrim($rootDir, DIRECTORY_SEPARATOR)
             . DIRECTORY_SEPARATOR . 'storage'
-            . DIRECTORY_SEPARATOR . 'social'
+            . DIRECTORY_SEPARATOR . $namespace
             . DIRECTORY_SEPARATOR . 'oauth'
             . DIRECTORY_SEPARATOR . 'states';
     }

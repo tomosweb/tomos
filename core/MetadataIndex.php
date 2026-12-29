@@ -234,7 +234,7 @@ final class MetadataIndex
                 return null;
             }
 
-            foreach (['image', 'page_type', 'title_explicit'] as $requiredKey) {
+            foreach (['image', 'page_type', 'title_explicit', 'visibility'] as $requiredKey) {
                 if (!array_key_exists($requiredKey, $page)) {
                     return null;
                 }
@@ -393,6 +393,7 @@ final class MetadataIndex
             'size' => $size,
             'content_sha256' => hash('sha256', $markdown),
             'draft' => $metadata['draft'],
+            'visibility' => $metadata['visibility'] ?? null,
             'language' => LanguageTag::fallback($metadata['language'], $this->defaultLanguage),
         ];
     }

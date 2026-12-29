@@ -275,6 +275,7 @@ final class FrontMatterParser
             'description' => $this->cleanScalar($metadata['description'] ?? ''),
             'image' => $this->cleanScalar($metadata['image'] ?? ''),
             'draft' => $this->toBoolean($metadata['draft'] ?? false),
+            'visibility' => $this->cleanNullableScalar($metadata['visibility'] ?? null),
             'language' => LanguageTag::normalizeOrNull($metadata['language'] ?? null),
         ];
     }

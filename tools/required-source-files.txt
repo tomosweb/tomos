@@ -73,6 +73,7 @@ core/PostImageUploadSessionStore.php
 core/SiteSettingsConfigWriter.php
 core/ThemeSettingsConfigWriter.php
 core/ThemeSettings.php
+core/HomeArticleList.php
 core/HomeNewsProvider.php
 core/ThemePackageException.php
 core/ThemePackageInstaller.php
@@ -113,3 +114,19 @@ post/passkey/manage/index.php
 post/passkey/register/index.php
 post/passkey/password-reset/index.php
 post/passkey/recovery/index.php
+core/MembersAccessPolicy.php
+core/MembersArticleVisibility.php
+core/MembersSession.php
+members/oauth-client-metadata.json.php
+core/members-endpoints/client-metadata.php
+members/login/index.php
+core/members-endpoints/login.php
+members/auth/callback/index.php
+core/members-endpoints/callback.php
+core/MembersRelationshipResolver.php
+core/MembersAccessGate.php
+core/MembersAssetAccess.php
+core/MembersPrivateAttachments.php
+core/MembersAttachmentMigration.php
+post/members-attachments.php
+core/MembersSiteVisibilityManager.php

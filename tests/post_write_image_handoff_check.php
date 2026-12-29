@@ -22,6 +22,7 @@ checkNewImageAndRemovedImageAreHandledTogether();
 checkConflictPreservesImagesAndSource();
 checkDestinationChangePreservesSourceImages();
 checkIndexWarningPreservesImages();
+checkNarrowingMarkerRejectsEditableWrite();
 
 echo "post_write_image_handoff_check: OK\n";
 
@@ -228,6 +229,31 @@ function checkIndexWarningPreservesImages(): void
         assertTrue($result->ok, 'index warning must not fail Markdown update');
         assertContains(implode('\n', $result->warnings), '画像参照情報', 'index warning must be reported');
         assertTrue(is_file($scenario['content'] . '/images/' . $scenario['images']['b']), 'index warning must fail closed and preserve image');
+        $saved = (string) file_get_contents($scenario['content'] . '/article.md');
+        assertTrue(strpos($saved, managedImageMarkdownLine('b')) === false, 'Markdown update must actually be saved despite index warning');
+        assertContains($saved, managedImageMarkdownLine('a'), 'retained reference must remain');
+    } finally {
+        removeTree($scenario['root']);
+    }
+}
+
+function checkNarrowingMarkerRejectsEditableWrite(): void
+{
+    $scenario = scenario('members-narrowing');
+    try {
+        $source = writeSource($scenario, ['a', 'b']);
+        $editable = editableDownload($scenario, $source);
+        $updated = str_replace(managedImageMarkdownLine('b'), '', $editable['content']);
+        $pending = prepareEditable($scenario, $updated, 'members-narrowing-session');
+        $index = $scenario['cache'] . '/index';
+        if (!is_dir($index)) {
+            mkdir($index, 0775, true);
+        }
+        file_put_contents($index . '/members-narrowing.json', '{"target":"followers"}', LOCK_EX);
+        $result = updateEditable($scenario, $pending, 'members-narrowing-session');
+        assertTrue(!$result->ok, 'an active Members narrowing marker must reject article updates');
+        assertSame($source, file_get_contents($scenario['content'] . '/article.md'), 'blocked update must preserve the source Markdown');
+        assertTrue(is_file($scenario['content'] . '/images/' . $scenario['images']['b']), 'blocked update must preserve images');
     } finally {
         removeTree($scenario['root']);
     }
