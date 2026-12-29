@@ -14,8 +14,18 @@ permissions:
 jobs:
   test-update-artifact:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - from: '1.1.15'
+            baseline: refs/tags/v1.1.15
+            local_ref: refs/tomos-public/v1.1.15
+          - from: '1.1.17'
+            baseline: 14519f1602ce0a3f6c904bf6d25453893fc81962
+            local_ref: refs/tomos-test/v1.1.17
     env:
-      TOMOS_RELEASE_FROM_VERSION: '1.1.17'
+      TOMOS_RELEASE_FROM_VERSION: ${{ matrix.from }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -30,8 +40,11 @@ jobs:
           coverage: none
           tools: composer:v2
 
-      - name: Fetch verified v1.1.17 test baseline
-        run: git fetch --no-tags https://github.com/tomosweb/tomos.git 14519f1602ce0a3f6c904bf6d25453893fc81962:refs/tomos-test/v1.1.17
+      - name: Fetch selected update baseline
+        env:
+          BASELINE: ${{ matrix.baseline }}
+          LOCAL_REF: ${{ matrix.local_ref }}
+        run: git fetch --no-tags https://github.com/tomosweb/tomos.git "${BASELINE}:${LOCAL_REF}"
 
       - name: Prepare distribution dependencies
         run: bash tools/prepare-distribution-dependencies.sh
@@ -52,7 +65,7 @@ jobs:
 
       - name: Build and verify test Update ZIP
         env:
-          TOMOS_RELEASE_FROM_REF: refs/tomos-test/v1.1.17
+          TOMOS_RELEASE_FROM_REF: ${{ matrix.local_ref }}
           TOMOS_RELEASE_TRANSITION_ARTIFACT_DIR: build/test-update
         run: |
           set -euo pipefail
@@ -67,6 +80,6 @@ jobs:
       - name: Upload test Update ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: tomos-update-1.1.17-to-1.1.18-TEST-${{ github.sha }}
+          name: tomos-update-${{ matrix.from }}-to-1.1.18-TEST-${{ github.sha }}
           path: build/test-update/
           if-no-files-found: error
