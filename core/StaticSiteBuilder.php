@@ -607,13 +607,12 @@ final class StaticSiteBuilder
         $scriptUrl = Security::publicUrl('/assets/tomos-static-search.js', $this->publicBasePath);
 
         return '<section class="search-page" data-static-search data-search-index-url="' . $this->escape($indexUrl) . '">'
-            . '<h1>検索</h1>'
-            . '<form action="' . $this->escape($action) . '" method="get" class="search-form">'
+            . '<form action="' . $this->escape($action) . '" method="get" class="search-form" role="search">'
             . '<label for="search-q">検索語</label>'
-            . '<input id="search-q" type="search" name="q" value="">'
+            . '<input id="search-q" type="search" name="q" placeholder="検索キーワードを入力" value="">'
             . '<button type="submit">検索</button>'
             . '</form>'
-            . '<p class="search-summary" data-static-search-summary>検索語を入力してください。</p>'
+            . '<p class="search-summary" data-static-search-summary role="status"></p>'
             . '<ul class="search-results" data-static-search-results></ul>'
             . '<script src="' . $this->escape($scriptUrl) . '" defer></script>'
             . '</section>';

@@ -70,7 +70,7 @@
     }
 
     if (queryTerms.length === 0) {
-      summary.textContent = '検索語を入力してください。';
+      summary.textContent = '';
       resultsNode.innerHTML = '';
       return;
     }
