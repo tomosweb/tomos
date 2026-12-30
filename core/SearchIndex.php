@@ -69,11 +69,9 @@ final class SearchIndex
         $results = $this->search($query);
 
         $html = '<section class="search-page">';
-        $html .= '<h1>検索</h1>';
         $html .= $this->formHtml($query);
 
         if ($query === '') {
-            $html .= '<p class="search-summary">検索語を入力してください。</p>';
             $html .= '</section>';
             return $html;
         }
@@ -120,9 +118,9 @@ final class SearchIndex
     {
         $action = Security::publicUrl('/search/', $this->publicBasePath);
 
-        return '<form action="' . $this->escape($action) . '" method="get" class="search-form">'
+        return '<form action="' . $this->escape($action) . '" method="get" class="search-form" role="search">'
             . '<label for="search-q">検索語</label>'
-            . '<input id="search-q" type="search" name="q" value="' . $this->escape($query) . '">'
+            . '<input id="search-q" type="search" name="q" placeholder="検索キーワードを入力" value="' . $this->escape($query) . '">'
             . '<button type="submit">検索</button>'
             . '</form>';
     }
