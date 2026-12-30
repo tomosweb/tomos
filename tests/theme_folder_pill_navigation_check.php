@@ -17,14 +17,14 @@ use Tomos\App;
 
 $themes = [
     'tomos-quiet' => [
-        'version' => '1.0.5',
+        'version' => '1.0.6',
         'pillSelector' => '.quiet-more .site-section-link',
         'cssRequirements' => ['.quiet-more', 'flex-wrap: wrap', 'padding: .35rem 1rem', 'border-radius: 999px', ':focus-visible', 'overflow-wrap: anywhere'],
         'backClass' => 'quiet-back-link',
         'backCssRequirements' => ['.quiet-back-link', 'padding: .35rem 1rem', 'border-radius: 999px', ':focus-visible'],
     ],
     'tomos-index' => [
-        'version' => '1.0.6',
+        'version' => '1.0.7',
         'pillSelector' => '.index-more .site-section-link',
         'cssRequirements' => ['.index-more', 'flex-wrap: wrap', 'padding: .35rem 1rem', 'border-radius: 999px', ':focus-visible', 'overflow-wrap: anywhere'],
         'backClass' => 'index-back-link',
@@ -41,7 +41,7 @@ try {
         checkScenario($themeId, $theme['version'], $theme['backClass'], false, $root . '/single-' . $themeId);
         checkScenario($themeId, $theme['version'], $theme['backClass'], true, $root . '/multiple-' . $themeId);
     }
-    echo "theme_folder_pill_navigation_check: OK (Quiet 1.0.5, Index 1.0.6; single/multiple/long folder names and pagination)\n";
+    echo "theme_folder_pill_navigation_check: OK (Quiet 1.0.6, Index 1.0.7; single/multiple/long folder names and pagination)\n";
 } catch (Throwable $exception) {
     fwrite(STDERR, 'FAIL: ' . $exception->getMessage() . "\n");
     exit(1);
