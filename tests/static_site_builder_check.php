@@ -225,6 +225,8 @@ try {
 
     $searchHtml = (string) file_get_contents($output . '/search/index.html');
     staticBuildCheck(strpos($searchHtml, 'data-static-search') !== false, 'static search container missing');
+    staticBuildCheck(substr_count($searchHtml, '<h1') === 1, 'static search must have exactly one H1');
+    staticBuildCheck(strpos($searchHtml, 'placeholder="検索キーワードを入力"') !== false, 'static search placeholder missing');
     staticBuildCheck(strpos($searchHtml, '/repo/search-index.json') !== false, 'static search index URL mismatch');
     staticBuildCheck(strpos($searchHtml, '/repo/assets/tomos-static-search.js') !== false, 'static search script URL mismatch');
 
