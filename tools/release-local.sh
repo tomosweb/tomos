@@ -247,6 +247,7 @@ run_step php-lint bash -c 'set -euo pipefail; while IFS= read -r -d "" file; do 
 
 run_step prepare-distribution-dependencies bash "${ROOT_DIR}/tools/prepare-distribution-dependencies.sh"
 run_step build-distribution bash "${ROOT_DIR}/tools/build-distribution.sh"
+run_step theme-update-fixtures bash "${ROOT_DIR}/tools/build-theme-test-zips.sh"
 
 run_step core-regression bash -c '
 set -euo pipefail
