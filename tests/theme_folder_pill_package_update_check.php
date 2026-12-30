@@ -25,15 +25,15 @@ if (!class_exists(ZipArchive::class)) {
 
 $packages = [
     'tomos-quiet' => [
-        'path' => dirname(__DIR__) . '/build/theme-test/tomos-quiet-1.0.5-test.zip',
-        'version' => '1.0.5',
-        'oldVersion' => '1.0.4',
+        'path' => dirname(__DIR__) . '/build/theme-test/tomos-quiet-1.0.6-test.zip',
+        'version' => '1.0.6',
+        'oldVersion' => '1.0.5',
         'marker' => 'quiet-more',
     ],
     'tomos-index' => [
-        'path' => dirname(__DIR__) . '/build/theme-test/tomos-index-1.0.6-test.zip',
-        'version' => '1.0.6',
-        'oldVersion' => '1.0.5',
+        'path' => dirname(__DIR__) . '/build/theme-test/tomos-index-1.0.7-test.zip',
+        'version' => '1.0.7',
+        'oldVersion' => '1.0.6',
         'marker' => 'index-more',
     ],
 ];
