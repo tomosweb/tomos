@@ -68,6 +68,9 @@ jobs:
           node tests/post_image_selection_runtime_check.mjs
           php tests/release_docs_check.php
 
+      - name: Prepare theme update ZIP fixtures
+        run: bash tools/build-theme-test-zips.sh
+
       - name: Run regression checks
         shell: bash
         run: |
