@@ -102,8 +102,8 @@ try {
     assertContains('私たちは、分子・材料・情報の境界領域', $publicBefore);
 
     $uploadPage = curlRequest($baseUrl . '/post/theme/add/', $cookie);
-    assertContains('テーマZIPを追加・更新', $uploadPage);
-    assertContains('同一versionの再アップロードも可能です', $uploadPage);
+    assertContains('テーマの追加・更新', $uploadPage);
+    assertContains('登録済みのテーマは更新になります。', $uploadPage);
 
     $inspectionPage = curlMultipart($baseUrl . '/post/theme/add/', $cookie, [
         '_token' => csrfToken($uploadPage),
