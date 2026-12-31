@@ -7,7 +7,7 @@
 - `themes/`: Tomos本体に標準同梱するruntimeテーマ。Tomos distribution ZIPへ含める。
 - `theme-packages/`: ダウンロード配布、商用提供、個別導入を想定するテーマ。Tomos本体distribution ZIPへ含めない。
 
-`theme-packages/<theme-id>/` はTheme ZIPを生成するためのパッケージソースです。利用者サイトへはTomos Postの「テーマZIPを追加・更新」から導入します。
+`theme-packages/<theme-id>/` はTheme ZIPを生成するためのパッケージソースです。利用者サイトへはTomos Postの「新しいテーマを追加」から導入します。
 
 ## Rules
 

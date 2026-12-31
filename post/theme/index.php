@@ -71,12 +71,13 @@ h1{color:var(--tomos-text);font-size:1.8rem;margin:0 0 0.5rem}h2{border-top:1px 
 .hint{color:var(--tomos-muted);font-size:0.95rem}.notice{background:var(--tomos-notice-bg);border:1px solid var(--tomos-notice-border);border-radius:6px;color:var(--tomos-notice-text);padding:1rem}.result{background:var(--tomos-info-bg);border:1px solid #e2e1dd;border-radius:6px;color:var(--tomos-text);padding:1rem}
 .theme{background:var(--tomos-input);border:1px solid var(--tomos-border);border-radius:8px;margin:0.75rem 0;padding:1rem}.theme.current{border-color:var(--tomos-accent);background:var(--tomos-button-hover)}.theme.invalid{background:#f7f7f4;color:var(--tomos-muted)}
 label{color:var(--tomos-text);display:block;font-weight:700}input[type=radio]{accent-color:var(--tomos-accent);margin-right:0.45rem}button,.button{background:var(--tomos-primary);border:1px solid var(--tomos-primary);border-radius:6px;color:#fff;display:inline-block;font:inherit;font-size:16px;font-weight:700;padding:0.7rem 1rem;text-decoration:none}button:hover,.button:hover{background:var(--tomos-primary-hover);border-color:var(--tomos-primary-hover)}button:active,.button:active{background:var(--tomos-primary-active);border-color:var(--tomos-primary-active)}button:focus-visible,.button:focus-visible,input[type=radio]:focus-visible{outline:3px solid rgba(164,74,29,0.28);outline-offset:2px}.button.secondary{background:var(--tomos-input);color:var(--tomos-text);border-color:var(--tomos-border)}.button.secondary:hover{background:var(--tomos-button-hover);border-color:var(--tomos-border-hover)}.button.secondary:active{background:var(--tomos-button-active)}button.danger{background:#fff;color:#8a2e26;border-color:#d9a39e}button.danger:hover{background:#f8ecea;border-color:#c98e88}.theme-actions{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.85rem}.actions{display:flex;flex-wrap:wrap;gap:0.6rem;margin-top:1.5rem}code{background:var(--tomos-code-bg);border-radius:4px;color:var(--tomos-code-text);padding:0.1rem 0.25rem;overflow-wrap:anywhere;word-break:break-word}
-</style><link rel="stylesheet" href="' . e(Tomos\Security::publicUrl('/post/assets/tomos-post-ui.css', $publicBasePath)) . '"></head><body><main class="wrap">';
+</style><link rel="stylesheet" href="' . e(Tomos\Security::publicUrl('/post/assets/tomos-post-ui.css', $publicBasePath)) . '"><style>
+.theme-row>.theme-copy{flex:1;min-width:0;overflow-wrap:anywhere}.theme-copy .theme-description{margin:.35rem 0}.theme-row>.theme-actions{flex-shrink:0;margin-top:0}.theme-current{font-size:.8rem;font-weight:400;color:var(--tomos-muted);white-space:nowrap}.theme-diagnostics{font-size:.85rem;margin-top:.4rem}.theme-diagnostics summary{cursor:pointer}.theme-diagnostics ul{margin:.4rem 0;padding-left:1.2rem}
+</style></head><body><main class="wrap">';
 
     echo '<header class="page-heading"><h1>' . tomosPostIcon('theme') . '<span>テーマ</span></h1><p class="hint">公開サイトのデザインを選びます。</p></header>';
-    echo '<p class="hint">登録済みのテーマから、サイトの見た目を選びます。</p>';
     echo '<p class="current-theme"><span>現在のテーマ</span><strong>' . e($currentLabel) . '</strong></p>';
-    echo '<p><a class="icon-link" href="' . e($addUrl) . '">' . tomosPostIcon('upload') . '<span>テーマZIPを追加・更新</span></a></p>';
+    echo '<div class="theme-add-entry"><a class="button primary" href="' . e($addUrl) . '">' . tomosPostIcon('upload') . '<span>新しいテーマを追加</span></a><p class="hint">ZIPファイルからテーマを追加できます。登録済みのテーマも同じ操作で更新できます。</p></div>';
 
     echo '<h2>利用できるテーマ</h2>';
     echo '<form method="post" action="' . e($confirmUrl) . '">';
@@ -92,42 +93,46 @@ label{color:var(--tomos-text);display:block;font-weight:700}input[type=radio]{ac
         $label = themeLabel($theme, $id);
         $classes = 'theme theme-row' . ($id === $currentTheme ? ' current' : '') . (!$valid ? ' invalid' : '');
         echo '<div class="' . e($classes) . '">';
-        echo '<span class="theme-mark">' . tomosPostIcon('theme') . '</span><div class="theme-copy">';
+        echo '<div class="theme-copy">';
         if ($valid) {
-            echo '<label><input type="radio" name="theme_name" value="' . e($id) . '"' . ($id === $currentTheme ? ' checked' : '') . '> <span>' . e($label) . '</span></label>';
+            echo '<label><input type="radio" name="theme_name" value="' . e($id) . '"' . ($id === $currentTheme ? ' checked' : '') . '> <span>' . e($label) . '</span>';
+            if ($id === $currentTheme) {
+                echo '<span class="theme-current">使用中</span>';
+            }
+            echo '</label>';
         } else {
-            echo '<strong>' . e($label) . '</strong> <span class="hint">（選択できません）</span>';
+            echo '<strong>' . e($label) . '</strong> <span class="hint">（利用できません）</span>';
         }
-        echo '<p class="hint">ディレクトリ: <code>' . e($id) . '</code> / version ' . e((string) ($theme['version'] ?? '')) . '</p>';
-        echo '</div>';
         if ((string) ($theme['description'] ?? '') !== '') {
-            echo '<p>' . e((string) $theme['description']) . '</p>';
+            echo '<p class="theme-description">' . e((string) $theme['description']) . '</p>';
         }
+        $meta = [];
         if ((string) ($theme['author'] ?? '') !== '') {
-            echo '<p class="hint">作者: ' . e((string) $theme['author']) . '</p>';
+            $meta[] = (string) $theme['author'];
+        }
+        if ((string) ($theme['version'] ?? '') !== '') {
+            $meta[] = 'v' . (string) $theme['version'];
+        }
+        if ($meta !== []) {
+            echo '<p class="hint">' . e(implode(' · ', $meta)) . '</p>';
         }
         if (!$valid && !empty($theme['errors'])) {
-            echo '<ul>';
+            echo '<details class="theme-diagnostics"><summary>利用できない理由</summary><ul>';
             foreach ($theme['errors'] as $error) {
                 echo '<li>' . e((string) $error) . '</li>';
             }
-            echo '</ul>';
+            echo '</ul></details>';
         }
+        echo '</div>';
 
-        if (!Tomos\ThemePackageDeployment::isBundledTheme($id)) {
-            echo '<div class="theme-actions">';
-            if ($id === $currentTheme) {
-                echo '<span class="hint">使用中のため削除できません。先に別のテーマへ切り替えてください。</span>';
-            } else {
-                echo '<button class="danger" type="submit" formaction="' . e($deleteUrl) . '" name="delete_theme" value="' . e($id) . '">削除</button>';
-            }
-            echo '</div>';
+        if ($id !== $currentTheme && !Tomos\ThemePackageDeployment::isBundledTheme($id)) {
+            echo '<div class="theme-actions"><button class="danger" type="submit" formaction="' . e($deleteUrl) . '" name="delete_theme" value="' . e($id) . '">削除</button></div>';
         }
         echo '</div>';
     }
 
     if (!$hasValid) {
-        echo '<div class="notice">利用できるテーマがありません。themes/ フォルダに有効なテーマを配置してください。</div>';
+        echo '<div class="notice">利用できるテーマがありません。「新しいテーマを追加」から登録してください。</div>';
     } else {
         echo '<div class="actions"><button type="submit">確認へ進む</button></div>';
     }
