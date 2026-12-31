@@ -71,7 +71,8 @@ try {
     assertTrue(hiddenValue($login, 'submission_id') !== '', 'Tomos Post authentication failed');
 
     $themePage = curlRequest($baseUrl . '/post/theme/', $cookie);
-    assertContains('テーマZIPを追加', $themePage);
+    assertContains('新しいテーマを追加', $themePage);
+    assertContains('登録済みのテーマも同じ操作で更新できます。', $themePage);
     assertContains('tomos-minimal', $themePage);
     assertNotContains('name="delete_theme" value="tomos-minimal"', $themePage);
     assertNotContains('ディレクトリ:', $themePage);
@@ -86,7 +87,11 @@ try {
     ]);
     assertContains('指定されたテーマは利用できません。', $invalidConfirm);
     $uploadPage = curlRequest($baseUrl . '/post/theme/add/', $cookie);
-    assertContains('テーマZIPの上限：最大10 MB', $uploadPage);
+    assertContains('テーマの追加・更新', $uploadPage);
+    assertContains('テーマのZIPファイル', $uploadPage);
+    assertContains('確認へ進む', $uploadPage);
+    assertTrue(strpos($uploadPage, 'テーマZIPの上限：最大10 MB') !== false
+        || strpos($uploadPage, 'このサーバーでアップロードできる上限は約') !== false, 'upload limit not displayed');
     $uploadToken = csrfToken($uploadPage);
 
     $inspectionPage = curlMultipart($baseUrl . '/post/theme/add/', $cookie, [
@@ -94,6 +99,8 @@ try {
         'theme_zip' => new CURLFile($zipPath, 'application/zip', 'tomos-theme-http-test-1.0.0.zip'),
     ]);
     assertContains('テーマZIPの検査が完了しました', $inspectionPage);
+    assertContains('公開サイトのデザインが切り替わります。', $inspectionPage);
+    assertContains('追加して使用する', $inspectionPage);
     assertContains('tomos-http-test', $inspectionPage);
     assertTrue(!is_dir($testRoot . '/themes/tomos-http-test'), 'theme exists before confirmation');
     $confirmToken = csrfToken($inspectionPage);

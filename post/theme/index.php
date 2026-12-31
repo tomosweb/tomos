@@ -77,7 +77,7 @@ label{color:var(--tomos-text);display:block;font-weight:700}input[type=radio]{ac
 
     echo '<header class="page-heading"><h1>' . tomosPostIcon('theme') . '<span>テーマ</span></h1><p class="hint">公開サイトのデザインを選びます。</p></header>';
     echo '<p class="current-theme"><span>現在のテーマ</span><strong>' . e($currentLabel) . '</strong></p>';
-    echo '<p><a class="icon-link" href="' . e($addUrl) . '">' . tomosPostIcon('upload') . '<span>テーマZIPを追加・更新</span></a></p>';
+    echo '<div class="theme-add-entry"><a class="button primary" href="' . e($addUrl) . '">' . tomosPostIcon('upload') . '<span>新しいテーマを追加</span></a><p class="hint">ZIPファイルからテーマを追加できます。登録済みのテーマも同じ操作で更新できます。</p></div>';
 
     echo '<h2>利用できるテーマ</h2>';
     echo '<form method="post" action="' . e($confirmUrl) . '">';
@@ -132,7 +132,7 @@ label{color:var(--tomos-text);display:block;font-weight:700}input[type=radio]{ac
     }
 
     if (!$hasValid) {
-        echo '<div class="notice">利用できるテーマがありません。テーマZIPを追加・更新してください。</div>';
+        echo '<div class="notice">利用できるテーマがありません。「新しいテーマを追加」から登録してください。</div>';
     } else {
         echo '<div class="actions"><button type="submit">確認へ進む</button></div>';
     }
