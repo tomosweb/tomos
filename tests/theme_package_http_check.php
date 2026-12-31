@@ -28,6 +28,14 @@ try {
     $config['setup_completed'] = true;
     file_put_contents($testRoot . '/config.php', "<?php\nreturn " . var_export($config, true) . ";\n");
 
+    $invalidTheme = $testRoot . '/themes/tomos-invalid-fixture';
+    mkdir($invalidTheme, 0755, true);
+    file_put_contents($invalidTheme . '/theme.json', json_encode([
+        'name' => 'tomos-invalid-fixture',
+        'display_name' => 'Invalid Theme Fixture',
+        'version' => '1.0.0',
+    ]));
+
     $zipPath = $testRoot . '/theme.zip';
     makeThemeZip($zipPath);
     $phpZipPath = $testRoot . '/theme-with-php.zip';
@@ -66,6 +74,17 @@ try {
     assertContains('テーマZIPを追加', $themePage);
     assertContains('tomos-minimal', $themePage);
     assertNotContains('name="delete_theme" value="tomos-minimal"', $themePage);
+    assertNotContains('ディレクトリ:', $themePage);
+    assertContains('Invalid Theme Fixture', $themePage);
+    assertContains('利用できません', $themePage);
+    assertContains('<details class="theme-diagnostics"><summary>利用できない理由</summary>', $themePage);
+    assertContains('templates/page.html が見つかりません。', $themePage);
+    assertNotContains('name="theme_name" value="tomos-invalid-fixture"', $themePage);
+    $invalidConfirm = curlRequest($baseUrl . '/post/theme/confirm/', $cookie, [
+        '_token' => csrfToken($themePage),
+        'theme_name' => 'tomos-invalid-fixture',
+    ]);
+    assertContains('指定されたテーマは利用できません。', $invalidConfirm);
     $uploadPage = curlRequest($baseUrl . '/post/theme/add/', $cookie);
     assertContains('テーマZIPの上限：最大10 MB', $uploadPage);
     $uploadToken = csrfToken($uploadPage);
@@ -93,7 +112,14 @@ try {
 
     $afterAdd = curlRequest($baseUrl . '/post/theme/', $cookie);
     assertContains('tomos-http-test', $afterAdd);
-    assertContains('使用中のため削除できません', $afterAdd);
+    assertContains('使用中', $afterAdd);
+    assertNotContains('使用中のため削除できません', $afterAdd);
+    assertNotContains('name="delete_theme" value="tomos-http-test"', $afterAdd);
+    assertContains('name="theme_name" value="tomos-http-test" checked', $afterAdd);
+    assertNotContains('assets/favicon.svg または assets/favicon.png がありません。', $afterAdd);
+    assertNotContains('assets/apple-touch-icon.png がありません。', $afterAdd);
+    assertNotContains('assets/ogp.png がありません。', $afterAdd);
+    assertNotContains('SEO head placeholderがありません。', $afterAdd);
     $themeToken = csrfToken($afterAdd);
 
     $activeDelete = curlRequest($baseUrl . '/post/theme/delete/', $cookie, [
