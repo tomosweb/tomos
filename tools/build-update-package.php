@@ -90,6 +90,9 @@ foreach ($requiredFiles as $requiredFile) {
     }
 }
 
+// The v1.1.18 repair needs these stock templates even though their source did not change.
+$files = array_merge($files, array_diff(UpdateFileSet::bundledThemeRepairPaths($from, $version), $files));
+
 $manifestFiles = [];
 $packageFiles = [];
 $generatedFiles = [];

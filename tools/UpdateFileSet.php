@@ -54,6 +54,22 @@ final class UpdateFileSet
         return array_keys($files);
     }
 
+    /** @return list<string> */
+    public static function bundledThemeRepairPaths(string $from, string $to): array
+    {
+        if ($from !== '1.1.17' || $to !== '1.1.18') {
+            return [];
+        }
+
+        require_once dirname(__DIR__) . '/core/InitialBundledThemes.php';
+        $paths = [];
+        foreach (\Tomos\InitialBundledThemes::names() as $theme) {
+            $paths[] = 'themes/' . $theme . '/templates/page.html';
+            $paths[] = 'themes/' . $theme . '/templates/list.html';
+        }
+        return $paths;
+    }
+
     public static function isProtectedPath(string $path): bool
     {
         if (in_array($path, ['config.php', 'config.sample.php', '.htaccess', 'theme-settings.php'], true)) {

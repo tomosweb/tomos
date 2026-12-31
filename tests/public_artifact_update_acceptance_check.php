@@ -19,6 +19,7 @@ $options = getopt('', [
     'target:',
     'rules-hash:',
     'scenario:',
+    'test-public-key:',
 ]);
 
 if (isset($options['child'])) {
@@ -29,7 +30,8 @@ if (isset($options['child'])) {
         (string) ($options['from'] ?? ''),
         (string) ($options['target'] ?? ''),
         (string) ($options['rules-hash'] ?? ''),
-        (string) ($options['scenario'] ?? 'success')
+        (string) ($options['scenario'] ?? 'success'),
+        (string) ($options['test-public-key'] ?? '')
     );
     exit(0);
 }
@@ -63,7 +65,8 @@ try {
                 fail('runtime Theme rules file is missing from the checkout');
             }
             $rulesHash = strtolower((string) hash_file('sha256', $rulesPath));
-            runTransitionChild($root, $baseline, $candidatePackage, $candidateFrom, $candidateTarget, $rulesHash, 'success');
+            runTransitionChild($root, $baseline, $candidatePackage, $candidateFrom, $candidateTarget, $rulesHash, 'success',
+                (string) ($options['test-public-key'] ?? ''));
             echo "CANDIDATE TRANSITION {$candidateFrom} -> {$candidateTarget}: PASS" . PHP_EOL;
             echo "candidate_artifact_update_acceptance_check: PASS" . PHP_EOL;
         } finally {
@@ -142,7 +145,7 @@ try {
     exit(1);
 }
 
-function runTransitionChild(string $root, string $baseline, string $package, string $from, string $target, string $rulesHash, string $scenario): void
+function runTransitionChild(string $root, string $baseline, string $package, string $from, string $target, string $rulesHash, string $scenario, string $testPublicKey = ''): void
 {
     foreach ([$baseline, $package] as $path) {
         if ($path === '' || !is_file($path)) {
@@ -158,6 +161,9 @@ function runTransitionChild(string $root, string $baseline, string $package, str
         . ' --target=' . escapeshellarg($target)
         . ' --rules-hash=' . escapeshellarg($rulesHash)
         . ' --scenario=' . escapeshellarg($scenario);
+    if ($testPublicKey !== '') {
+        $command .= ' ' . escapeshellarg('--test-public-key=' . $testPublicKey);
+    }
     $output = [];
     $status = 0;
     exec($command . ' 2>&1', $output, $status);
@@ -166,7 +172,7 @@ function runTransitionChild(string $root, string $baseline, string $package, str
     }
 }
 
-function runChildTransition(string $root, string $baseline, string $package, string $from, string $target, string $rulesHash, string $scenario): void
+function runChildTransition(string $root, string $baseline, string $package, string $from, string $target, string $rulesHash, string $scenario, string $testPublicKey): void
 {
     if ($baseline === '' || !is_file($baseline) || $package === '' || !is_file($package)) {
         throw new RuntimeException('child transition input is missing');
@@ -186,6 +192,16 @@ function runChildTransition(string $root, string $baseline, string $package, str
         }
         $zip->close();
         seedFixture($fixture);
+        if ($testPublicKey !== '' && !copy($testPublicKey, $fixture . '/update/public-key.pem')) {
+            throw new RuntimeException('could not configure the isolated test signing key');
+        }
+        require_once $root . '/tools/UpdateFileSet.php';
+        $repairPaths = UpdateFileSet::bundledThemeRepairPaths($from, $target);
+        foreach ($repairPaths as $relative) {
+            if (!unlink($fixture . '/' . $relative)) {
+                throw new RuntimeException('could not reproduce missing bundled theme template: ' . $relative);
+            }
+        }
         $before = protectedSnapshot($fixture);
 
         require_once $fixture . '/core/UpdateLock.php';
@@ -258,6 +274,12 @@ function runChildTransition(string $root, string $baseline, string $package, str
         }
         if (protectedSnapshot($fixture) !== $before) {
             throw new RuntimeException('protected data changed during public artifact update');
+        }
+        foreach ($repairPaths as $relative) {
+            $restored = $fixture . '/' . $relative;
+            if (!is_file($restored) || hash_file('sha256', $restored) !== hash_file('sha256', $root . '/' . $relative)) {
+                throw new RuntimeException('official bundled theme template was not restored: ' . $relative);
+            }
         }
         runtimeSmoke($fixture);
     } finally {

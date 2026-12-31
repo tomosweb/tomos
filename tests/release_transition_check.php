@@ -19,6 +19,8 @@ if ($targetVersion === '1.1.11') {
 }
 // The caller provides the formally released public baseline explicitly.
 $runtimeFiles = UpdateFileSet::fromGitDiff($root, $fromRef, 'HEAD');
+$repairPaths = UpdateFileSet::bundledThemeRepairPaths($fromVersion, $targetVersion);
+$runtimeFiles = array_merge($runtimeFiles, array_diff($repairPaths, $runtimeFiles));
 if (!in_array('VERSION', $runtimeFiles, true)) {
     $runtimeFiles[] = 'VERSION';
     sort($runtimeFiles);
@@ -181,6 +183,25 @@ try {
     $releaseNote = (string) file_get_contents($root . '/docs/releases/v' . $targetVersion . '.md');
     if (strpos($releaseNote, 'v' . $fromVersion . 'からv' . $targetVersion) === false) {
         throw new RuntimeException($targetVersion . ' release note must document the exact update transition');
+    }
+
+    if ($repairPaths !== []) {
+        $keyDetails = openssl_pkey_get_details($key);
+        $publicKey = (string) ($keyDetails['key'] ?? '');
+        $publicKeyPath = $tmp . '/public.pem';
+        if ($publicKey === '' || file_put_contents($publicKeyPath, $publicKey, LOCK_EX) === false) {
+            throw new RuntimeException('could not export test public key');
+        }
+        $acceptanceCommand = 'TOMOS_CANDIDATE_UPDATE_PACKAGE=' . escapeshellarg($output)
+            . ' TOMOS_CANDIDATE_FROM=' . escapeshellarg($fromVersion)
+            . ' TOMOS_CANDIDATE_TARGET=' . escapeshellarg($targetVersion)
+            . ' ' . escapeshellarg(PHP_BINARY)
+            . ' ' . escapeshellarg($root . '/tests/public_artifact_update_acceptance_check.php')
+            . ' ' . escapeshellarg('--test-public-key=' . $publicKeyPath);
+        passthru($acceptanceCommand, $acceptanceStatus);
+        if ($acceptanceStatus !== 0) {
+            throw new RuntimeException('bundled theme repair transition failed');
+        }
     }
 
     $artifactDir = trim((string) getenv('TOMOS_RELEASE_TRANSITION_ARTIFACT_DIR'));
