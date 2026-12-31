@@ -94,7 +94,11 @@ TOMOS_PHP_MATRIX="php74 php80 php82 php85" \
 bash tools/release-local.sh --from-version=1.1.0
 ```
 
-Browser Updateの正式な更新元は、毎回`--from-version`で明示します。公開済みの一般配布版と異なる値を推測して実行しないでください。
+Browser Updateの正式な更新元は、毎回`--from-version`で明示します。GitHub Actionsのテスト更新ワークフローでも、同じ公開済みバージョンを `TOMOS_RELEASE_FROM_VERSION` に指定します。
+
+### 更新後の標準テーマ確認
+
+試験用と本番署名付きの更新ZIPを、公開済みの更新元から展開した隔離サイトに適用します。Tomos Postで標準6テーマを一つずつ選択・有効化し、各テーマのスタイルシート、記事本文、フォルダー一覧をHTTPで確認します。1テーマでも選択、記事表示、一覧表示に失敗すればリリースゲートは失敗します。v1.1.17からv1.1.18への検証では、標準テーマのページ・一覧テンプレートが欠けた状態からの復旧も確認します。
 
 Check modeでmatrixを指定しない場合は現在のPHPだけを確認し、reportへ `PARTIAL` と記録する。
 

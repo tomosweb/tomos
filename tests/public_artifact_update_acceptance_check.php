@@ -9,6 +9,8 @@ require_once dirname(__DIR__) . '/tests/public_update_chain_helper.php';
 use Tomos\UpdatePackageDownloader;
 use Tomos\UpdateReleaseProvider;
 
+const RELEASE_THEME_PASSWORD = 'isolated-release-theme-check';
+
 $root = dirname(__DIR__);
 $options = getopt('', [
     'child',
@@ -170,6 +172,9 @@ function runTransitionChild(string $root, string $baseline, string $package, str
     if ($status !== 0) {
         throw new RuntimeException(implode(PHP_EOL, $output));
     }
+    if ($output !== []) {
+        echo implode(PHP_EOL, $output), PHP_EOL;
+    }
 }
 
 function runChildTransition(string $root, string $baseline, string $package, string $from, string $target, string $rulesHash, string $scenario, string $testPublicKey): void
@@ -191,7 +196,8 @@ function runChildTransition(string $root, string $baseline, string $package, str
             throw new RuntimeException('could not extract public baseline artifact');
         }
         $zip->close();
-        seedFixture($fixture);
+        $verifyBundledThemes = $target === trim((string) file_get_contents($root . '/VERSION'));
+        seedFixture($fixture, $verifyBundledThemes);
         if ($testPublicKey !== '' && !copy($testPublicKey, $fixture . '/update/public-key.pem')) {
             throw new RuntimeException('could not configure the isolated test signing key');
         }
@@ -281,13 +287,13 @@ function runChildTransition(string $root, string $baseline, string $package, str
                 throw new RuntimeException('official bundled theme template was not restored: ' . $relative);
             }
         }
-        runtimeSmoke($fixture);
+        runtimeSmoke($fixture, $verifyBundledThemes);
     } finally {
         removeTree($fixture);
     }
 }
 
-function seedFixture(string $fixture): void
+function seedFixture(string $fixture, bool $verifyBundledThemes): void
 {
     foreach (['storage/update-tmp', 'storage/update-backups', 'storage/update-logs', 'core/updater-pending', 'content', 'uploads', 'themes/custom-theme'] as $directory) {
         if (!is_dir($fixture . '/' . $directory) && !mkdir($fixture . '/' . $directory, 0700, true)) {
@@ -311,7 +317,7 @@ function seedFixture(string $fixture): void
         ],
         'theme' => ['name' => 'tomos-minimal'],
         'analytics' => ['ga4_measurement_id' => ''],
-        'features' => ['search' => true, 'tags' => true, 'rss' => true, 'sitemap' => true, 'html_cache' => false, 'post' => false, 'metadata_cache' => true],
+        'features' => ['search' => true, 'tags' => true, 'rss' => true, 'sitemap' => true, 'html_cache' => false, 'post' => $verifyBundledThemes, 'metadata_cache' => true],
         'feed' => ['path_prefix' => ''],
         'metadata' => ['include_drafts' => false],
         'debug' => ['performance_log' => false],
@@ -322,7 +328,7 @@ function seedFixture(string $fixture): void
             'disable_setup_after_install' => true,
             'hide_error_detail' => true,
             'content_security_policy' => true,
-            'post_password_hash' => '',
+            'post_password_hash' => $verifyBundledThemes ? password_hash(RELEASE_THEME_PASSWORD, PASSWORD_DEFAULT) : '',
             'inbox_api_token_hash' => '',
             'rate_limit_salt' => '',
         ],
@@ -333,6 +339,14 @@ function seedFixture(string $fixture): void
     file_put_contents($fixture . '/uploads/public-acceptance.txt', "keep uploads\n", LOCK_EX);
     file_put_contents($fixture . '/themes/custom-theme/theme.json', "{}\n", LOCK_EX);
     file_put_contents($fixture . '/themes/custom-theme/custom-marker.txt', "keep custom theme\n", LOCK_EX);
+    if ($verifyBundledThemes) {
+        if (!mkdir($fixture . '/content/release-theme-check', 0700)
+            || file_put_contents($fixture . '/content/release-theme-check/sample.md',
+                "---\ntitle: Release theme fixture title\ndate: 2026-09-02\ndraft: false\n---\n\nRelease theme fixture article body.\n") === false
+        ) {
+            throw new RuntimeException('could not write the bundled theme fixture article');
+        }
+    }
 }
 
 function protectedSnapshot(string $root): array
@@ -360,7 +374,7 @@ function protectedSnapshot(string $root): array
     return $snapshot;
 }
 
-function runtimeSmoke(string $root): void
+function runtimeSmoke(string $root, bool $verifyBundledThemes): void
 {
     if (!function_exists('curl_init')) {
         throw new RuntimeException('cURL is required for runtime smoke');
@@ -374,12 +388,13 @@ function runtimeSmoke(string $root): void
     }
     fclose($pipes[0]);
     try {
+        $baseUrl = 'http://127.0.0.1:' . $port;
         $paths = ['/', '/update/'];
         $responses = [];
         for ($attempt = 0; $attempt < 30; $attempt++) {
             $responses = [];
             foreach ($paths as $path) {
-                $responses[$path] = localHttpGet('http://127.0.0.1:' . $port . $path);
+                $responses[$path] = localHttpRequest($baseUrl . $path);
             }
             if (($responses['/']['status'] ?? 0) !== 0) {
                 break;
@@ -395,17 +410,82 @@ function runtimeSmoke(string $root): void
                 throw new RuntimeException('runtime smoke returned an application error for ' . $path);
             }
         }
+        if ($verifyBundledThemes) {
+            verifyBundledThemeSwitching($root, $baseUrl);
+        }
     } finally {
         proc_terminate($process);
         proc_close($process);
     }
 }
 
-function localHttpGet(string $url): array
+function verifyBundledThemeSwitching(string $root, string $baseUrl): void
+{
+    require_once dirname(__DIR__) . '/core/InitialBundledThemes.php';
+    $themes = \Tomos\InitialBundledThemes::names();
+    if (count($themes) !== 6) {
+        throw new RuntimeException('release gate expected six bundled themes');
+    }
+    $cookieFile = $root . '/release-theme-session.cookies';
+    $request = static function (string $path, ?array $fields = null) use ($baseUrl, $cookieFile): string {
+        $result = localHttpRequest($baseUrl . $path, $fields, $cookieFile);
+        if ($result['status'] !== 200 || strpos($result['body'], 'Tomos Error') !== false) {
+            throw new RuntimeException('bundled theme check failed for ' . $path . ' (HTTP ' . $result['status'] . ')');
+        }
+        return $result['body'];
+    };
+    $csrfToken = static function (string $page): string {
+        if (preg_match('/name="_token" value="([a-f0-9]{64})"/', $page, $matches) !== 1) {
+            throw new RuntimeException('bundled theme check could not read the form token');
+        }
+        return $matches[1];
+    };
+    $login = localHttpRequest($baseUrl . '/post/', [
+        'action' => 'auth_gate_login',
+        '_token' => $csrfToken($request('/post/')),
+        'post_password' => RELEASE_THEME_PASSWORD,
+    ], $cookieFile);
+    if (!in_array($login['status'], [302, 303], true)) {
+        throw new RuntimeException('bundled theme check could not log in');
+    }
+
+    foreach ($themes as $theme) {
+        $selection = $request('/post/theme/');
+        if (strpos($selection, 'name="theme_name" value="' . $theme . '"') === false) {
+            throw new RuntimeException('bundled theme is not selectable: ' . $theme);
+        }
+        $confirm = $request('/post/theme/confirm/', ['_token' => $csrfToken($selection), 'theme_name' => $theme]);
+        $result = $request('/post/theme/confirm/', ['_token' => $csrfToken($confirm), 'theme_name' => $theme, 'action' => 'apply']);
+        if (strpos($result, 'テーマを変更しました。') === false) {
+            throw new RuntimeException('bundled theme could not be activated: ' . $theme);
+        }
+        $style = '/themes/' . $theme . '/assets/style.css';
+        $article = $request('/release-theme-check/sample');
+        $list = $request('/release-theme-check/');
+        if (strpos($article, $style) === false || strpos($article, 'Release theme fixture article body.') === false
+            || strpos($list, $style) === false || strpos($list, 'Release theme fixture title') === false
+            || strpos($list, 'Release theme fixture article body.') !== false
+        ) {
+            throw new RuntimeException('bundled theme article or list did not render with the active theme: ' . $theme);
+        }
+        echo 'STANDARD THEME ' . $theme . ': selection, article and list PASS' . PHP_EOL;
+    }
+}
+
+function localHttpRequest(string $url, ?array $form = null, ?string $cookieFile = null): array
 {
     $curl = curl_init($url);
     curl_setopt_array($curl, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false, CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => 10, CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2]);
+    if ($form !== null) {
+        curl_setopt($curl, CURLOPT_POSTFIELDS, http_build_query($form));
+    }
+    if ($cookieFile !== null) {
+        curl_setopt_array($curl, [CURLOPT_COOKIEFILE => $cookieFile, CURLOPT_COOKIEJAR => $cookieFile]);
+    }
     $body = curl_exec($curl);
+    if ($cookieFile !== null) {
+        curl_setopt($curl, CURLOPT_COOKIELIST, 'FLUSH');
+    }
     $status = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
     $error = curl_error($curl);
     if (PHP_VERSION_ID < 80500) {
