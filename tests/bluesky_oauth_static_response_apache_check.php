@@ -139,7 +139,7 @@ try {
         '',
     ]);
     file_put_contents($configPath, $configText, LOCK_EX);
-    exec('httpd -k start -f ' . escapeshellarg($configPath) . ' 2>' . escapeshellarg($root . '/httpd-start.err'), $output, $status);
+    exec('/usr/sbin/httpd -k start -f ' . escapeshellarg($configPath) . ' 2>' . escapeshellarg($root . '/httpd-start.err'), $output, $status);
     staticResponseAssert($status === 0, 'Apache could not start: ' . (string) file_get_contents($root . '/httpd-start.err'));
     $started = true;
 
@@ -168,7 +168,7 @@ try {
     }
 } finally {
     if ($started) {
-        exec('httpd -k stop -f ' . escapeshellarg($root . '/httpd.conf') . ' 2>/dev/null', $output, $status);
+        exec('/usr/sbin/httpd -k stop -f ' . escapeshellarg($root . '/httpd.conf') . ' 2>/dev/null', $output, $status);
     }
     removeStaticResponseTree($root);
 }
