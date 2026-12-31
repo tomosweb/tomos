@@ -26,28 +26,34 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
-          extensions: openssl, mbstring, zip
+          extensions: curl, openssl, mbstring, zip
           coverage: none
           tools: composer:v2
 
-      - name: Fetch released public v1.1.17 baseline
-        run: git fetch --no-tags https://github.com/tomosweb/tomos.git refs/tags/v1.1.17:refs/tomos-public/v1.1.17
+      - name: Fetch released public baseline
+        id: versions
+        shell: bash
+        run: |
+          set -euo pipefail
+          from_version="$TOMOS_RELEASE_FROM_VERSION"
+          target_version="$(tr -d '[:space:]' < VERSION)"
+          [[ "$from_version" =~ ^[0-9]+(\.[0-9]+)*$ && "$target_version" =~ ^[0-9]+(\.[0-9]+)*$ ]]
+          git fetch --no-tags https://github.com/tomosweb/tomos.git "refs/tags/v${from_version}:refs/tomos-public/v${from_version}"
+          printf 'target=%s\n' "$target_version" >> "$GITHUB_OUTPUT"
 
       - name: Prepare distribution dependencies
         run: bash tools/prepare-distribution-dependencies.sh
 
-      - name: Build and validate the v1.1.18 distribution
+      - name: Build and validate the distribution
         run: |
           set -euo pipefail
           bash tools/build-distribution.sh
           target_version="$(tr -d '[:space:]' < VERSION)"
-          test "$target_version" = '1.1.18'
           unzip -t "build/tomos-${target_version}.zip"
           php tests/passkey_distribution_check.php
 
       - name: Build and verify test Update ZIP
         env:
-          TOMOS_RELEASE_FROM_REF: refs/tomos-public/v1.1.17
           TOMOS_RELEASE_TRANSITION_ARTIFACT_DIR: build/test-update
         run: |
           set -euo pipefail
@@ -62,13 +68,13 @@ jobs:
       - name: Upload test Update ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: tomos-update-1.1.17-to-1.1.18-TEST-${{ github.sha }}
+          name: tomos-update-${{ env.TOMOS_RELEASE_FROM_VERSION }}-to-${{ steps.versions.outputs.target }}-TEST-${{ github.sha }}
           path: build/test-update/
           if-no-files-found: error
 
       - name: Upload TEST-ONLY distribution candidate
         uses: actions/upload-artifact@v4
         with:
-          name: tomos-1.1.18-distribution-candidate-TEST-${{ github.sha }}
-          path: build/tomos-1.1.18.zip
+          name: tomos-${{ steps.versions.outputs.target }}-distribution-candidate-TEST-${{ github.sha }}
+          path: build/tomos-${{ steps.versions.outputs.target }}.zip
           if-no-files-found: error
